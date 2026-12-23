@@ -15,6 +15,7 @@
 // ============================================================
 
 import type { ApprovalDialogResult } from './index.ts';
+import { matchesLabel, t } from '../i18n/index.ts';
 
 /** Minimal extension UI surface the fallback needs (subset of pi's
  * ExtensionUIContext — the full ctx type isn't part of the peer dep's
@@ -55,10 +56,10 @@ export async function approvalViaRpcUi(
   }
 
   const options = [
-    'Allow once',
-    'Always allow (this session)',
-    'Deny',
-    'Deny with reason',
+    t('perm.allowOnce'),
+    t('perm.allowAlways'),
+    t('perm.deny'),
+    t('perm.denyReason'),
   ];
   while (true) {
     let choice: string | undefined;
@@ -68,12 +69,12 @@ export async function approvalViaRpcUi(
       // select threw (host-side failure) — fail-safe deny
       return { decision: 'deny' };
     }
-    if (choice === 'Allow once') return { decision: 'once' };
-    if (choice === 'Always allow (this session)') return { decision: 'always' };
-    if (choice === 'Deny with reason') {
+    if (matchesLabel(choice, 'perm.allowOnce')) return { decision: 'once' };
+    if (matchesLabel(choice, 'perm.allowAlways')) return { decision: 'always' };
+    if (matchesLabel(choice, 'perm.denyReason')) {
       let reason: string | undefined;
       try {
-        reason = (await ui.input?.('Reason for denying (optional)', "e.g. don't force-push to main", { signal: dialogCtx?.signal, blockedKind: "permission" })) || undefined;
+        reason = (await ui.input?.(t('perm.reasonTitle'), t('perm.reasonPlaceholder'), { signal: dialogCtx?.signal, blockedKind: "permission" })) || undefined;
       } catch {
         // host input failure — fail-safe deny instead of re-asking forever
         return { decision: 'deny' };

@@ -43,16 +43,15 @@ import {
 import {
   AnswerState,
   bodyLines,
-  CHAT_LABEL,
   decideLayout,
   digitToIndex,
   hasAnyPreview,
   MAX_DIGIT_OPTIONS,
   MAX_VISIBLE_OPTIONS,
   optionWindow,
-  OTHER_LABEL,
   type QuestionSpec,
 } from "../packages/core/ask/types";
+import { t } from "../packages/core/i18n/index";
 
 export interface QuestionsDialogResult {
   /** One state per question, in question order. */
@@ -483,7 +482,7 @@ export class QuestionDialogComponent extends Container {
     }
 
     if (st.editingOther) {
-      this.body.addChild(new Text(theme.fg("dim", `  ${st.spec.otherLabel ?? OTHER_LABEL}:`), 1, 0));
+      this.body.addChild(new Text(theme.fg("dim", `  ${st.spec.otherLabel ?? t("ask.other")}:`), 1, 0));
       this.otherInput.focused = true;
       this.body.addChild(this.otherInput);
     }
@@ -538,7 +537,7 @@ export class QuestionDialogComponent extends Container {
     const isOther = st.isOther(i);
     const isChat = st.isChat(i);
     const selected = st.isSelected(i);
-    const label = isOther ? this.otherLabel(st) : isChat ? CHAT_LABEL : spec.options[i]!.label;
+    const label = isOther ? this.otherLabel(st) : isChat ? t("ask.chat") : spec.options[i]!.label;
     const noteMark = !isOther && !isChat && st.notes.has(i) ? theme.fg("dim", " (note)") : "";
     const num = i < MAX_DIGIT_OPTIONS ? theme.fg("dim", `${i + 1}. `) : "    ";
 
@@ -650,7 +649,7 @@ export class QuestionDialogComponent extends Container {
     }
     this.body.addChild(new Spacer(1));
     this.body.addChild(new Text(
-      theme.fg("dim", "Enter submit · ←/→ back to questions · Esc cancel"),
+      theme.fg("dim", t("ask.submitHint")),
       1, 0,
     ));
   }
@@ -671,26 +670,26 @@ export class QuestionDialogComponent extends Container {
     }
     parts.push(
       this.isSubmitPage()
-        ? theme.fg("accent", theme.bold("Submit"))
-        : theme.fg("dim", "Submit"),
+        ? theme.fg("accent", theme.bold(t("ask.submit")))
+        : theme.fg("dim", t("ask.submit")),
     );
     return parts.join(theme.fg("dim", "  ·  "));
   }
 
   private otherLabel(st: AnswerState): string {
-    const base = st.spec.otherLabel ?? OTHER_LABEL;
+    const base = st.spec.otherLabel ?? t("ask.other");
     return st.otherText !== "" ? `${base}: ${st.otherText}` : base;
   }
 
   private hintLine(): string {
     const st = this.current();
-    if (st.editingOther) return "type answer · Enter save · Esc stop editing";
-    if (st.editingNote) return "type note · Enter save (empty clears) · Esc stop editing";
-    const tabs = this.multi ? " · ←→/Tab switch" : "";
-    const note = st.hasAnyPreviewOption() ? " · n note" : "";
+    if (st.editingOther) return t("ask.editOther");
+    if (st.editingNote) return t("ask.editNote");
+    const tabs = this.multi ? t("ask.tabs") : "";
+    const note = st.hasAnyPreviewOption() ? t("ask.note") : "";
     if (st.spec.multiSelect) {
-      return `↑↓/jk move · 1-9/Space toggle · Enter confirm${note}${tabs} · Esc cancel`;
+      return t("ask.multiHint", { note, tabs });
     }
-    return `↑↓/jk navigate · 1-9 select · Enter confirm${note}${tabs} · Esc cancel`;
+    return t("ask.singleHint", { note, tabs });
   }
 }

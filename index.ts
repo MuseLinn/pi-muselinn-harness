@@ -50,7 +50,9 @@ import { backgroundManager, registerBackgroundTools } from "./task";
 import { cronManager, registerCronTools } from "./packages/core/task/cron";
 import { registerHooks, hookEngine } from "./packages/core/hooks/index";
 import { registerAskUserQuestion, showQuestionDialog } from "./ask/index";
-import { approvalTitleFor } from "./packages/core/ask/types";
+import { localizedApprovalTitle } from "./packages/core/i18n/approval";
+import { matchesLabel, setLocaleSetting, t } from "./packages/core/i18n/index";
+import { loadTuiConfig } from "./packages/core/tui/config";
 import { shouldTruncate, truncationPathFor, buildTruncatedPreview, truncationThresholdFor } from "./packages/core/truncation/index";
 import { registerTodoList, registerTodoReminders, bindTodoSession, clearTodoSession, restoreTodos, rt, persist, refreshWidget, togglePanel, syncTodoAutoClearTimer } from "./todo/index";
 import { registerFetchUrl } from "./webfetch/index";
@@ -179,6 +181,7 @@ const GOAL_ENTRY_TYPE = "muselinn_goal";
 
 export default function (pi: ExtensionAPI) {
   try { bindUsageHost(pi); } catch { /* usage reporting is best-effort */ }
+  try { setLocaleSetting(loadTuiConfig(process.cwd()).locale); } catch { setLocaleSetting("auto"); }
 
   // ── Hooks engine: wire all pi events (input/tool_result/agent_settled/
   //    turn_end/session_*) before anything else so hooks observe every event ──
@@ -241,7 +244,7 @@ export default function (pi: ExtensionAPI) {
   // which RPC hosts implement.
   permissionManager.setApprovalDialog(async (dialogCtx, toolName, title, message) => {
     if (dialogCtx?.mode !== "tui") {
-      return approvalViaRpcUi(dialogCtx, toolName, `${approvalTitleFor(toolName)}\n${title}`, message);
+      return approvalViaRpcUi(dialogCtx, toolName, `${localizedApprovalTitle(toolName)}\n${title}`, message);
     }
 
     // Loop so Esc in the "Deny with reason" input returns to the options
@@ -249,20 +252,20 @@ export default function (pi: ExtensionAPI) {
     // instead of ending the whole dialog with a bare deny.
     while (true) {
       const choice = await showQuestionDialog(dialogCtx, {
-        question: `${approvalTitleFor(toolName)}\n${title}: ${message}`,
+        question: `${localizedApprovalTitle(toolName)}\n${title}: ${message}`,
         options: [
-          { label: "Allow once", description: "Approve this call only" },
-          { label: "Always allow (this session)", description: "Record approval for the rest of the session" },
-          { label: "Deny", description: "Block this call" },
-          { label: "Deny with reason", description: "Block and tell the agent why" },
+          { label: t("perm.allowOnce"), description: t("perm.allowOnceDesc") },
+          { label: t("perm.allowAlways"), description: t("perm.allowAlwaysDesc") },
+          { label: t("perm.deny"), description: t("perm.denyDesc") },
+          { label: t("perm.denyReason"), description: t("perm.denyReasonDesc") },
         ],
       });
-      if (choice === "Allow once") return { decision: "once" };
-      if (choice === "Always allow (this session)") return { decision: "always" };
-      if (choice === "Deny with reason") {
+      if (matchesLabel(choice, "perm.allowOnce")) return { decision: "once" };
+      if (matchesLabel(choice, "perm.allowAlways")) return { decision: "always" };
+      if (matchesLabel(choice, "perm.denyReason")) {
         let reason: string | undefined;
         try {
-          reason = (await dialogCtx.ui.input("Reason for denying (optional)", "e.g. don't force-push to main")) || undefined;
+          reason = (await dialogCtx.ui.input(t("perm.reasonTitle"), t("perm.reasonPlaceholder"))) || undefined;
         } catch { /* input unavailable */ }
         if (reason === undefined) continue; // Esc in input → back to the options
         return { decision: "deny", reason };
@@ -449,7 +452,7 @@ export default function (pi: ExtensionAPI) {
     // Context overflow recovery: auto-block goal
     if (event.reason === "overflow" && goal.status === "active") {
       goalManager.block("Context overflow", "runtime");
-      _ctx.ui.notify("Goal blocked: context overflow", "warning");
+      _ctx.ui.notify(t("goal.overflow"), "warning");
     }
 
     // Preserve goal across compaction (all reasons)
@@ -546,7 +549,7 @@ export default function (pi: ExtensionAPI) {
       if (tokens > 0) {
         const { crossedBudget } = goalManager.recordTurn(tokens);
         if (crossedBudget) {
-          _ctx.ui.notify("Goal budget exceeded — goal blocked.", "warning");
+          _ctx.ui.notify(t("goal.budgetExceeded"), "warning");
         }
         updateGoalStatusBar(_ctx);
       }
@@ -557,7 +560,7 @@ export default function (pi: ExtensionAPI) {
       const errorMsg = msg?.errorMessage || "";
       if (/context|overflow|too many tokens/i.test(errorMsg)) {
         goalManager.block("Context overflow", "runtime");
-        _ctx.ui.notify("Goal blocked: context overflow", "warning");
+        _ctx.ui.notify(t("goal.overflow"), "warning");
       }
     }
 

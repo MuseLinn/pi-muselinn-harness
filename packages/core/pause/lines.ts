@@ -108,6 +108,14 @@ export function renderPauseScreen(o: {
   nowMs: number;
   pausedOrigin?: string;
   style?: PauseScreenStyle;
+  labels?: {
+    title: string;
+    body1: string;
+    body2: string;
+    clock: string;
+    release: string;
+    steer: string;
+  };
 }): string[] {
   const style = o.style ?? defaultPauseScreenStyle;
   const width = o.width < 20 ? 20 : o.width;
@@ -128,18 +136,26 @@ export function renderPauseScreen(o: {
     }
     content.push(blank(width));
   }
-  content.push(paint("⏸ PAUSED", style.text, width));
+  const labels = o.labels ?? {
+    title: "⏸ PAUSED",
+    body1: "主代理、子代理与顾问将在下一步暂停",
+    body2: "进行中的调用完成后不再启动新任务",
+    clock: `paused for ${elapsed}`,
+    release: "esc/enter/space/ctrl+c 释放",
+    steer: "/steer <taskId> <msg> 向子代理发消息",
+  };
+  content.push(paint(labels.title, style.text, width));
   content.push(blank(width));
   if (!compact) {
-    content.push(paint("主代理、子代理与顾问将在下一步暂停", style.muted, width));
-    content.push(paint("进行中的调用完成后不再启动新任务", style.muted, width));
+    content.push(paint(labels.body1, style.muted, width));
+    content.push(paint(labels.body2, style.muted, width));
     content.push(blank(width));
   }
-  content.push(paint(`paused for ${elapsed}`, style.muted, width));
+  content.push(paint(o.labels ? labels.clock : `paused for ${elapsed}`, style.muted, width));
   content.push(blank(width));
-  content.push(paint("esc/enter/space/ctrl+c 释放", style.dim, width));
+  content.push(paint(labels.release, style.dim, width));
   if (!compact) {
-    content.push(paint("/steer <taskId> <msg> 向子代理发消息", style.dim, width));
+    content.push(paint(labels.steer, style.dim, width));
   }
 
   // Vertically center the whole block; when a small terminal forces the

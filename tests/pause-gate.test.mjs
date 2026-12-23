@@ -145,5 +145,21 @@ check("compact: no icon bars", f3.every((s) => !strip(s).trim().startsWith("█�
 const f4 = renderPauseScreen({ width: 10, height: 1, pausedAt: now - 5000, nowMs: now });
 check("tiny: 1 row, no throw", f4.length === 1);
 
+const f5 = renderPauseScreen({
+  ...full,
+  labels: {
+    title: "⏸ 已暂停",
+    body1: "主代理、子代理与顾问将在下一步暂停",
+    body2: "进行中的调用完成后不再启动新任务",
+    clock: "已暂停 0:05",
+    release: "esc/enter/space/ctrl+c 释放",
+    steer: "/steer <taskId> <msg> 向子代理发消息",
+  },
+});
+const f5text = f5.map(strip).join("\n");
+check("screen: localized title", f5text.includes("⏸ 已暂停"));
+check("screen: localized clock", f5text.includes("已暂停 0:05"));
+check("screen: localized rows stay full width", f5.every((s) => displayWidth(strip(s)) === 100));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

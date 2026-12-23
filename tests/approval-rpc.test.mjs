@@ -44,6 +44,8 @@ function loadTs(file) {
 const EXT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
 const { permissionManager } = loadTs(`${EXT}/packages/core/permission/index.ts`);
 const { approvalViaRpcUi } = loadTs(`${EXT}/packages/core/permission/approval-rpc.ts`);
+const i18n = loadTs(`${EXT}/packages/core/i18n/index.ts`);
+i18n.setLocaleSetting("en");
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {

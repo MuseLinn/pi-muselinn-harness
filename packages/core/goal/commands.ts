@@ -6,6 +6,7 @@ import type { GoalManager } from "./index.ts";
 import { parseBudgetToLimits } from "./types.ts";
 import { formatQueue, addToQueue, prioritizeQueueItem, removeFromQueue, skipCurrentQueueItem } from "./queue.ts";
 import { goalArgumentCompletions } from "../completions.ts";
+import { t } from "../i18n/index.ts";
 
 /**
  * Register goal commands with Pi.
@@ -13,7 +14,7 @@ import { goalArgumentCompletions } from "../completions.ts";
 export function registerGoalCommands(pi: any, goalManager: GoalManager): void {
   // ── /goal command ──
   pi.registerCommand("goal", {
-    description: "Manage the current goal (Kimi Code-style)",
+    description: t("cmd.goal"),
     getArgumentCompletions: (prefix: string) => goalArgumentCompletions(prefix),
     handler: async (args: string, ctx: any) => {
       const subcommand = args.trim().split(/\s+/)[0]?.toLowerCase() || "";
@@ -24,7 +25,7 @@ export function registerGoalCommands(pi: any, goalManager: GoalManager): void {
         case "":
           const goal = goalManager.getGoal();
           if (!goal) {
-            ctx.ui.notify("No active goal. Use /goal <objective> to set one.", "info");
+            ctx.ui.notify(t("goal.none"), "info");
           } else {
             ctx.ui.notify(goalManager.formatGoalPanel(), "info");
           }
@@ -33,37 +34,37 @@ export function registerGoalCommands(pi: any, goalManager: GoalManager): void {
         case "pause":
           const paused = goalManager.pause("user");
           if (paused) {
-            ctx.ui.notify(`Goal paused: ${paused.objective}`, "info");
+            ctx.ui.notify(t("goal.paused", { objective: paused.objective }), "info");
           } else {
-            ctx.ui.notify("No active goal to pause.", "error");
+            ctx.ui.notify(t("goal.noPause"), "error");
           }
           break;
 
         case "resume":
           const resumed = goalManager.resume("user");
           if (resumed) {
-            ctx.ui.notify(`Goal resumed: ${resumed.objective}`, "info");
+            ctx.ui.notify(t("goal.resumed", { objective: resumed.objective }), "info");
           } else {
-            ctx.ui.notify("No paused/blocked goal to resume.", "error");
+            ctx.ui.notify(t("goal.noResume"), "error");
           }
           break;
 
         case "cancel":
         case "clear":
           goalManager.clear("user");
-          ctx.ui.notify("Goal cleared.", "info");
+          ctx.ui.notify(t("goal.cleared"), "info");
           break;
 
         case "replace":
           if (!rest) {
-            ctx.ui.notify("Usage: /goal replace <new objective>", "error");
+            ctx.ui.notify(t("goal.replaceUsage"), "error");
             break;
           }
           const replaced = goalManager.editGoal(rest, undefined, "user");
           if (replaced) {
-            ctx.ui.notify(`Goal replaced: ${replaced.objective}`, "info");
+            ctx.ui.notify(t("goal.replaced", { objective: replaced.objective }), "info");
           } else {
-            ctx.ui.notify("No goal to replace. Use /goal <objective> to create one.", "error");
+            ctx.ui.notify(t("goal.noReplace"), "error");
           }
           break;
 
@@ -71,9 +72,9 @@ export function registerGoalCommands(pi: any, goalManager: GoalManager): void {
           const current = goalManager.getGoal();
           if (current) {
             goalManager.complete("user");
-            ctx.ui.notify(`Goal completed: ${current.objective}`, "info");
+            ctx.ui.notify(t("goal.completed", { objective: current.objective }), "info");
           } else {
-            ctx.ui.notify("No active goal to complete.", "error");
+            ctx.ui.notify(t("goal.noComplete"), "error");
           }
           break;
 

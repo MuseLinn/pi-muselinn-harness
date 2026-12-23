@@ -18,6 +18,7 @@ import { discoverPlugins, defaultPluginRoots, type LoadedPlugin } from "../packa
 import { addExtraHookRules, type HookRule } from "../packages/core/hooks/config";
 import { findProjectRoot } from "../packages/core/skills/scanner";
 import { mapPluginMcpServers } from "../packages/core/plugin/mcp";
+import { t } from "../packages/core/i18n/index";
 
 interface PluginRuntime {
   loaded: LoadedPlugin[];
@@ -150,7 +151,7 @@ export function loadPlugins(pi: any, ctx: any): void {
   if (rt.loaded.length > 0 && ctx?.hasUI) {
     const diagNote = rt.diagnostics.length > 0 ? ` · ${rt.diagnostics.length} diagnostics` : "";
     try {
-      ctx.ui.notify(`plugins: ${rt.loaded.map((p) => p.manifest.name).join(", ")} loaded${diagNote} (/plugins)`, "info");
+      ctx.ui.notify(t("plugins.loaded", { names: rt.loaded.map((p) => p.manifest.name).join(", "), diag: diagNote }), "info");
     } catch { /* ok */ }
   }
 }
@@ -179,10 +180,10 @@ export function injectPluginSessionStart(pi: any): void {
 
 export function registerPluginCommand(pi: any): void {
   pi.registerCommand("plugins", {
-    description: "List loaded plugins and their capabilities",
+    description: t("cmd.plugins"),
     handler: async (_args: string, ctx: any) => {
       if (rt.loaded.length === 0) {
-        ctx.ui.notify("No plugins found (.pi/plugins or ~/.pi/agent/plugins with muselinn.plugin.json)", "info");
+        ctx.ui.notify(t("plugins.none"), "info");
         return;
       }
       const lines: string[] = [];

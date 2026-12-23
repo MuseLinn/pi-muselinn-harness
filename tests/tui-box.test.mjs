@@ -160,7 +160,7 @@ process.env.USERPROFILE = tmpHome;
 
 const def = config.loadTuiConfig(tmpCwd);
 check("config: missing files → defaults (boxed)",
-  def.style === "boxed" && def.modelInBorder === false, JSON.stringify(def));
+  def.style === "boxed" && def.modelInBorder === false && def.locale === "auto", JSON.stringify(def));
 
 check("config: save writes global file",
   config.saveTuiConfig({ style: "compact", modelInBorder: false }) === true);
@@ -233,13 +233,20 @@ check("parse: missing style arg → error", parse.parseTuiArgs("style").kind ===
 check("parse: removed layout subcommand → error", parse.parseTuiArgs("fullscreen").kind === "error");
 check("parse: unknown subcommand → error", parse.parseTuiArgs("banana").kind === "error");
 check("parse: timing", parse.parseTuiArgs("timing").kind === "timing");
+check("parse: locale zh-CN",
+  parse.parseTuiArgs("locale zh-CN").kind === "locale" && parse.parseTuiArgs("locale zh-CN").locale === "zh-CN");
+check("parse: locale zh alias",
+  parse.parseTuiArgs("locale zh").kind === "locale" && parse.parseTuiArgs("locale zh").locale === "zh-CN");
+check("parse: locale auto",
+  parse.parseTuiArgs("locale auto").kind === "locale" && parse.parseTuiArgs("locale auto").locale === "auto");
+check("parse: bad locale → error", parse.parseTuiArgs("locale fr").kind === "error");
 
 // ══════════════════════════════════════════════════════════════
 // 8. /tui completions
 // ══════════════════════════════════════════════════════════════
 const tcomp = completions.tuiArgumentCompletions;
 check("completions: empty → all subcommands",
-  tcomp("").length === 3, String(tcomp("").length));
+  tcomp("").length === 4, String(tcomp("").length));
 check("completions: prefix filters",
   tcomp("t").length === 1 && tcomp("t")[0].value === "timing", JSON.stringify(tcomp("t")));
 check("completions: shimmer prefix → full-string values",
@@ -254,6 +261,9 @@ check("completions: style partial filters",
   tcomp("style b").length === 1 && tcomp("style b")[0].value === "style boxed");
 check("completions: non-style two tokens → null",
   tcomp("timing x") === null);
+check("completions: locale prefix → full-string values",
+  tcomp("locale ").every((i) => i.value.startsWith("locale ")) && tcomp("locale ").length === 3,
+  JSON.stringify(tcomp("locale ")));
 
 // ══════════════════════════════════════════════════════════════
 // 9. style switch planning — round-trip restore contract

@@ -38,6 +38,7 @@ import {
 } from "../packages/core/ask/types";
 import { QuestionDialogComponent, type QuestionsDialogResult } from "./dialog";
 import { backgroundManager } from "../task/index";
+import { t } from "../packages/core/i18n/index";
 
 /** Run the tabbed dialog over all questions; undefined = no UI available. */
 export async function showQuestionsDialog(
@@ -51,7 +52,7 @@ export async function showQuestionsDialog(
     return await ctx.ui.custom(
       (_tui: any, theme: any, _kb: any, done: (r: QuestionsDialogResult) => void) =>
         new QuestionDialogComponent(specs, theme, done),
-      { blocked: { kind, message: specs[0]?.question || "Question" } },
+      { blocked: { kind, message: specs[0]?.question || t("ask.blocked") } },
     );
   } catch {
     return undefined;

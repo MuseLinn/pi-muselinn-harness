@@ -13,6 +13,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { swarmState } from "../packages/core/swarm/types";
 import { backgroundManager } from "../task/index";
 import { runPauseScreen } from "./screen";
+import { t } from "../packages/core/i18n/index";
 
 /** All currently steerable task ids: swarm sessions + running background tasks. */
 function runningTaskIds(): string[] {
@@ -25,24 +26,24 @@ function runningTaskIds(): string[] {
 export function registerPauseCommands(pi: ExtensionAPI): void {
   // ── /pause — freeze all agents at the next safe boundary ──
   pi.registerCommand("pause", {
-    description: "Freeze all agents at the next safe boundary",
+    description: t("cmd.pause"),
     handler: async (_args, ctx) => {
       const ok = await runPauseScreen(ctx);
       if (!ok) {
-        try { ctx.ui.notify("Pause requires interactive UI", "error"); } catch { /* ok */ }
+        try { ctx.ui.notify(t("pause.requiresUi"), "error"); } catch { /* ok */ }
       }
     },
   });
 
   // ── /steer — send a message to a running subagent ──
   pi.registerCommand("steer", {
-    description: "Send a message to a running subagent",
+    description: t("cmd.steer"),
     getArgumentCompletions: (prefix: string): AutocompleteItem[] | null =>
       runningTaskIds().filter((id) => id.startsWith(prefix)).map((id) => ({ value: id, label: id })),
     handler: async (args, ctx) => {
       const m = (args ?? "").trim().match(/^(\S+)\s+([\s\S]+)$/);
       if (!m) {
-        try { ctx.ui.notify("Usage: /steer <taskId> <message>", "error"); } catch { /* ok */ }
+        try { ctx.ui.notify(t("steer.usage"), "error"); } catch { /* ok */ }
         return;
       }
       const taskId = m[1];

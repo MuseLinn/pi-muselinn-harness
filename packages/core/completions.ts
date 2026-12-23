@@ -134,7 +134,14 @@ export function planArgumentCompletions(prefix: string): CompletionItem[] | null
 const TUI_SUBCOMMANDS: CompletionItem[] = [
   { value: "style", label: "style <plain|boxed|compact>", description: "Editor chrome style" },
   { value: "shimmer", label: "shimmer <classic|kitt|disabled>", description: "Working-message sweep animation" },
+  { value: "locale", label: "locale <en|zh-CN|auto>", description: "UI language" },
   { value: "timing", label: "timing", description: "Render timing stats (PI_MUSELINN_HARNESS_TUI_TIMING=1)" },
+];
+
+const TUI_LOCALES: CompletionItem[] = [
+  { value: "en", label: "en", description: "English" },
+  { value: "zh-CN", label: "zh-CN", description: "Simplified Chinese" },
+  { value: "auto", label: "auto", description: "Follow PI_MUSELINN_LOCALE / LANG" },
 ];
 
 const TUI_SHIMMER_MODES: CompletionItem[] = [
@@ -174,6 +181,17 @@ export function tuiArgumentCompletions(prefix: string): CompletionItem[] | null 
       description: s.description,
     }));
     return filterCompletions(styleItems, stylePrefix);
+  }
+
+  if (tokens[0].toLowerCase() === "locale") {
+    if (tokens.length >= 2 && endsWithSpace) return null;
+    const localePrefix = tokens[1] ?? "";
+    const localeItems = TUI_LOCALES.map((s) => ({
+      value: `locale ${s.value}`,
+      label: s.label,
+      description: s.description,
+    }));
+    return filterCompletions(localeItems, localePrefix);
   }
 
   if (tokens[0].toLowerCase() === "shimmer") {

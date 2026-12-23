@@ -12,7 +12,8 @@
 import { matchesKey } from "@earendil-works/pi-tui";
 import type { Component } from "@earendil-works/pi-tui";
 import { agentPauseGate } from "../packages/core/pause/gate";
-import { renderPauseScreen, formatPauseDuration } from "../packages/core/pause/lines";
+import { renderPauseScreen, formatPauseDuration, formatPauseClock } from "../packages/core/pause/lines";
+import { t } from "../packages/core/i18n/index";
 
 interface PauseScreenProps {
   theme: { fg(name: string, s: string): string };
@@ -49,12 +50,22 @@ export class PauseScreenComponent implements Component {
     // Prefer the real terminal width over the overlay's resolved width:
     // a width mismatch leaves an uncovered strip on the right edge.
     const cols = this.tui.terminal?.columns ?? width;
+    const pausedAt = agentPauseGate.pausedAt ?? now;
+    const elapsed = formatPauseClock(Math.max(0, now - pausedAt));
     return renderPauseScreen({
       width: Math.max(1, Math.min(cols, Math.max(cols, width))),
       height: Math.max(1, rows),
-      pausedAt: agentPauseGate.pausedAt ?? now,
+      pausedAt,
       nowMs: now,
       pausedOrigin: agentPauseGate.pausedOrigin,
+      labels: {
+        title: t("pause.title"),
+        body1: t("pause.body1"),
+        body2: t("pause.body2"),
+        clock: t("pause.clock", { elapsed }),
+        release: t("pause.release"),
+        steer: t("pause.steer"),
+      },
       style: {
         accent: (s) => this.theme.fg("accent", s),
         text: (s) => this.theme.fg("text", s),
@@ -96,7 +107,7 @@ export class PauseScreenComponent implements Component {
 export async function runPauseScreen(ctx: any): Promise<boolean> {
   if (!ctx?.hasUI || !ctx?.ui?.custom) return false;
   if (agentPauseGate.paused) {
-    try { ctx.ui.notify?.("Already paused", "info"); } catch { /* ok */ }
+    try { ctx.ui.notify?.(t("pause.already"), "info"); } catch { /* ok */ }
     return true;
   }
   agentPauseGate.pause();
@@ -107,7 +118,7 @@ export async function runPauseScreen(ctx: any): Promise<boolean> {
       {
         overlay: true,
         overlayOptions: { width: "100%", anchor: "top-left", margin: 0 },
-        blocked: { kind: "question", message: "Paused" },
+        blocked: { kind: "question", message: t("pause.headline") },
       },
     );
   } finally {
@@ -116,7 +127,7 @@ export async function runPauseScreen(ctx: any): Promise<boolean> {
       // omp parity: leave a status line in the session stream after
       // releasing, so the resume is visible in the transcript.
       try {
-        ctx.ui.notify?.(`已恢复（暂停 ${formatPauseDuration(heldMs)}）— 代理继续运行`, "info");
+        ctx.ui.notify?.(t("pause.resumed", { duration: formatPauseDuration(heldMs) }), "info");
       } catch { /* notify is best-effort */ }
     }
   }

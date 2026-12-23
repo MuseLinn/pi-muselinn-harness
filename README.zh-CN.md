@@ -154,7 +154,7 @@ pi install git:github.com/MuseLinn/pi-muselinn-harness
 - **闭合框编辑器** — 移植 Kimi Code 的 `wrapWithSideBorders`：pi-tui 默认只有上下横线，后处理为 `╭╮│╰╯` 闭合框；上边框嵌入 spinner + 工作状态（Thinking/Streaming/Running tools），`plain | boxed | compact` 三种样式，默认 boxed；模型名需要时配置 `"modelInBorder": true`
 
   首个内容行带提示符（`│❯ text │`），padding 最低 2，边框永不触碰文本/光标。
-- **`/tui` 命令** — `/tui style plain|boxed|compact` 热切换编辑器样式（不重启，保留文本/焦点/键位），`/tui timing` 查看渲染耗时；配置持久化到 `~/.pi/agent/muselinn-tui.json`（项目级 `.pi/` 覆盖）
+- **`/tui` 命令** — `/tui style plain|boxed|compact` 热切换编辑器样式（不重启，保留文本/焦点/键位），`/tui locale en|zh-CN|auto` 切换界面语言，`/tui timing` 查看渲染耗时；配置持久化到 `~/.pi/agent/muselinn-tui.json`（项目级 `.pi/` 覆盖）
 - **plan 徽标** — plan mode 激活时上边框显示 `plan` 文本徽标（不染边框色，与 pi 思考模式换色零冲突）
 - **性能探针** — `PI_MUSELINN_HARNESS_TUI_TIMING=1` 统计 editor `render()` 的 P50/P99；spinner 仅在工作时以 250ms 帧率驱动
 - **Shimmer 工作消息（OMP 风格）** — 编辑器边框里的工作状态文字带墙钟驱动的光带扫描（`classic` 余弦光带或 `kitt` K.I.T.T. 扫描灯）；亮头处 accent+bold 高亮，浅色文字在动画中也清晰。默认 `low: dim / mid: muted / high: accent`；`/tui shimmer <classic|kitt|disabled>` 热切换，配置持久化
@@ -211,6 +211,7 @@ pi install git:github.com/MuseLinn/pi-muselinn-harness
 | `/plan` | 开关计划模式（也支持 `on`、`off`、`clear`） |
 | `/mode auto\|yolo\|manual` | 切换权限模式 |
 | `/tui style plain\|boxed\|compact` | 切换编辑器样式 |
+| `/tui locale en\|zh-CN\|auto` | 切换 harness 界面语言 |
 
 > `/goal` `/swarm` `/plan` `/mode` `/tui` 均支持 Tab 子命令/参数补全。
 
@@ -344,10 +345,9 @@ node tests/stream-rules.test.mjs                  # 流式 entry 规则 14 项
 
 ## Roadmap
 
-- **i18n** — harness 界面文案与通知双语化（文档已拆分中英；项目页已有 EN/中 切换）
-- **公式渲染转正** — 待压缩路径的上下文安全性确认后，合入 `feature/math-renderer`
 - **clustered diff 预览** — edit/write 审批消息中的 ±3 行聚簇 diff（P1 批次延迟项）
-- **真全屏** — 暂停遮罩已覆盖整个终端（0.9.19 已发布）；任务浏览器 container swap 全屏（kimi 任务浏览器模式）仍待做，不用 alt screen，保留终端 scrollback
+
+界面语言为英文或简体中文（`/tui locale`）。助手消息里的公式由 pi-tui 渲染为 Unicode；本扩展不再叠加第二套公式渲染，因为图像协议和额外排版在 Windows Terminal、macOS Terminal、Linux 终端和 tmux 上并不都能稳定工作。
 
 ## 依赖
 
@@ -359,7 +359,7 @@ node tests/stream-rules.test.mjs                  # 流式 entry 规则 14 项
 
 ## 实验分支
 
-- [`feature/math-renderer`](https://github.com/MuseLinn/pi-muselinn-harness/tree/feature/math-renderer) — 通过 [txm](https://github.com/thatmagicalcat/txm) 在助手消息中渲染 `$$...$$` 显示公式（单元格级 2D 排版，Windows Terminal 可用；无图像协议）。上下文安全：每次 LLM 调用前恢复原始 Markdown。`cargo install txm` 后以 `/tui math on` 启用。
+- [`feature/math-renderer`](https://github.com/MuseLinn/pi-muselinn-harness/tree/feature/math-renderer) — 早期用 txm 渲染 `$$...$$` 的实验。当前 pi-tui 已能把支持的 LaTeX 转成 Unicode，因此本扩展不再附带第二套公式渲染。
 
 ## 致谢
 
