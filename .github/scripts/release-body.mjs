@@ -47,6 +47,6 @@ npm install pi-muselinn-harness@${version}
 
 ## Compatibility
 
-- pi 0.81.x–0.83.x
+- pi >=1.4.0 (recommended >=1.8.0; tested on 1.11.0)
 - Node 24/26
 `);
