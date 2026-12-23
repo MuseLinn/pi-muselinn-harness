@@ -9,16 +9,16 @@ import type { SubAgentTask } from "../packages/core/swarm/types";
 import {
   statusGlyph,
   statusColorName,
-  statusLabel,
   isTerminalStatus,
   compareTasks,
   collapseTaskList,
-  formatCollapseSummary,
   routeBrowserKey,
   routeViewerKey,
   type KeyMatchFn,
+  type CollapseCounts,
 } from "../packages/core/swarm/task-list-utils";
 import { formatTranscriptLine } from "../packages/core/swarm/transcript";
+import { t } from "../packages/core/i18n/index";
 
 const ELLIPSIS = "…";
 const MIN_WIDTH = 48;
@@ -117,6 +117,12 @@ export class TasksBrowserComponent extends Container {
   private pendingStopTaskId: string | undefined = undefined;
   private pendingStopTimer: NodeJS.Timeout | undefined = undefined;
   private keybindings: KeybindingsManager | undefined = undefined;
+  /** Terminal rows available to this overlay. Older hosts without a
+   *  reported size fall back to 24, the previous hardcoded estimate. */
+  private viewportRows = 24;
+  /** Fullscreen viewport keys stay with this overlay instead of scrolling
+   *  the transcript. Older hosts ignore the flag. */
+  capturesViewportInput = true;
 
   // ── Output Viewer state ──
   private viewerOpen = false;
@@ -161,6 +167,14 @@ export class TasksBrowserComponent extends Container {
    */
   setKeybindings(kb: KeybindingsManager | undefined): void {
     this.keybindings = kb;
+  }
+
+  setViewport(rows: number): void {
+    const next = Number.isFinite(rows) && rows > 0 ? Math.floor(rows) : 24;
+    if (next !== this.viewportRows) {
+      this.viewportRows = next;
+      this.invalidate();
+    }
   }
 
   /**
@@ -335,19 +349,18 @@ export class TasksBrowserComponent extends Container {
 
   // ── Main render ────────────────────────────────────────────────
 
-  override render(width: number): string[] {
+  override render(width: number): readonly string[] {
     // Viewer mode — full-screen output
     if (this.viewerOpen) return this.renderViewer(width);
 
-    if (width < MIN_WIDTH) {
-      return this.renderTooSmall(width, 24);
+    const rows = this.viewportRows;
+    if (width < MIN_WIDTH || rows < MIN_HEIGHT) {
+      return this.renderTooSmall(width, rows);
     }
 
-    const t = this.theme;
-    const rows = 24; // Pi overlay height estimate
     const header = this.renderHeader(width);
     const footer = this.renderFooter(width);
-    const bodyHeight = Math.max(4, rows - 2);
+    const bodyHeight = Math.max(4, rows - 4);
 
     const listWidth = Math.max(
       LIST_COL_MIN,
@@ -370,11 +383,11 @@ export class TasksBrowserComponent extends Container {
 
     // Wrap in an outer frame border for visual separation
     const innerW = width - 2;
-    const borderTop = t.fg("muted", "┌") + t.fg("muted", "─".repeat(innerW)) + t.fg("muted", "┐");
-    const borderBot = t.fg("muted", "└") + t.fg("muted", "─".repeat(innerW)) + t.fg("muted", "┘");
+    const borderTop = this.theme.fg("muted", "┌") + this.theme.fg("muted", "─".repeat(innerW)) + this.theme.fg("muted", "┐");
+    const borderBot = this.theme.fg("muted", "└") + this.theme.fg("muted", "─".repeat(innerW)) + this.theme.fg("muted", "┘");
     const bordered: string[] = [borderTop];
     for (const line of inner) {
-      bordered.push(t.fg("muted", "│") + fitExactly(line, innerW) + t.fg("muted", "│"));
+      bordered.push(this.theme.fg("muted", "│") + fitExactly(line, innerW) + this.theme.fg("muted", "│"));
     }
     bordered.push(borderBot);
     return bordered;
@@ -383,8 +396,12 @@ export class TasksBrowserComponent extends Container {
   // ── Header / Footer ───────────────────────────────────────────
 
   private renderHeader(width: number): string {
-    const title = styledBoldFg(this.theme, "accent", " TASK BROWSER ");
-    const filterText = styledFg(this.theme, "muted", ` filter=${this.props.filter === "all" ? "ALL" : "ACTIVE"} `);
+    const title = styledBoldFg(this.theme, "accent", ` ${t("browser.title")} `);
+    const filterText = styledFg(
+      this.theme,
+      "muted",
+      ` ${this.props.filter === "all" ? t("browser.filterAll") : t("browser.filterActive")} `,
+    );
 
     const visible = this.props.filter === "active"
       ? this.props.tasks.filter((t) => t.status === "running" || t.status === "pending")
@@ -395,36 +412,36 @@ export class TasksBrowserComponent extends Container {
     const failed = visible.filter((t) => t.status === "failed" || t.status === "aborted").length;
 
     const countSegments: string[] = [];
-    if (running > 0) countSegments.push(styledFg(this.theme, "success", ` ${running} running `));
-    if (completed > 0) countSegments.push(styledFg(this.theme, "muted", ` ${completed} completed `));
-    if (failed > 0) countSegments.push(styledFg(this.theme, "error", ` ${failed} interrupted `));
-    const totals = styledFg(this.theme, "muted", ` ${visible.length} total `);
+    if (running > 0) countSegments.push(styledFg(this.theme, "success", ` ${t("browser.running", { n: running })} `));
+    if (completed > 0) countSegments.push(styledFg(this.theme, "muted", ` ${t("browser.completed", { n: completed })} `));
+    if (failed > 0) countSegments.push(styledFg(this.theme, "error", ` ${t("browser.interrupted", { n: failed })} `));
+    const totals = styledFg(this.theme, "muted", ` ${t("browser.total", { n: visible.length })} `);
 
     return fitExactly(title + filterText + countSegments.join("") + totals, width);
   }
 
   private renderFooter(width: number): string {
     if (this.pendingStopTaskId !== undefined) {
-      const warn = styledBoldFg(this.theme, "warning", "Stop");
+      const warn = styledBoldFg(this.theme, "warning", t("browser.stopConfirm"));
       const id = styledFg(this.theme, "text", this.pendingStopTaskId);
-      const key = (t: string) => styledBoldFg(this.theme, "accent", t);
-      const dim = (t: string) => styledFg(this.theme, "muted", t);
+      const key = (label: string) => styledBoldFg(this.theme, "accent", label);
+      const dim = (label: string) => styledFg(this.theme, "muted", label);
       return fitExactly(
-        ` ${warn} ${id}? ${key("Y")} ${dim("confirm")}  ${key("N")}${dim("/")}${key("esc")} ${dim("cancel")} `,
+        ` ${warn} ${id}? ${key("Y")} ${dim(t("browser.confirm"))}  ${key("N")}${dim("/")}${key("esc")} ${dim(t("browser.cancel"))} `,
         width,
       );
     }
 
-    const key = (t: string) => styledBoldFg(this.theme, "accent", t);
-    const dim = (t: string) => styledFg(this.theme, "muted", t);
+    const key = (label: string) => styledBoldFg(this.theme, "accent", label);
+    const dim = (label: string) => styledFg(this.theme, "muted", label);
     const parts = [
-      ` ${key("↑↓")} ${dim("select")}`,
-      `${key("Enter/O")} ${dim("output")}`,
-      `${key("C")} ${dim("conversation")}`,
-      `${key("S")} ${dim("stop")}`,
-      `${key("R")} ${dim("refresh")}`,
-      `${key("Tab")} ${dim("filter")}`,
-      `${key("Q/Esc")} ${dim("close")} `,
+      ` ${key("↑↓")} ${dim(t("browser.select"))}`,
+      `${key("Enter/O")} ${dim(t("browser.output"))}`,
+      `${key("C")} ${dim(t("browser.conversation"))}`,
+      `${key("S")} ${dim(t("browser.stop"))}`,
+      `${key("R")} ${dim(t("browser.refresh"))}`,
+      `${key("Tab")} ${dim(t("browser.filter"))}`,
+      `${key("Q/Esc")} ${dim(t("browser.close"))} `,
     ];
     const left = parts.join("  ");
     const flash = this.props.flashMessage;
@@ -491,14 +508,16 @@ export class TasksBrowserComponent extends Container {
   // ── Left: task list frame ──────────────────────────────────────
 
   private renderListFrame(width: number, height: number): string[] {
-    const title = `Tasks [${this.props.filter}]`;
+    const title = t("browser.tasks", {
+      filter: this.props.filter === "all" ? t("browser.filterAll") : t("browser.filterActive"),
+    });
     const innerHeight = Math.max(0, height - 2);
 
     if (this.sortedVisible.length === 0) {
       const empty =
         this.props.filter === "active"
-          ? "No active tasks. Tab = show all."
-          : "No tasks in this swarm.";
+          ? t("browser.noActive")
+          : t("browser.noTasks");
       const lines: string[] = [styledFg(this.theme, "muted", empty)];
       while (lines.length < innerHeight) lines.push("");
       return this.renderFrame(title, lines, width, height);
@@ -509,7 +528,7 @@ export class TasksBrowserComponent extends Container {
     // summary and keep tasks by priority — running first, done dropped
     // first. The selected task is always kept visible.
     const collapsed = collapseTaskList(this.sortedVisible, innerHeight, this.selectedIndex);
-    const summaryText = formatCollapseSummary(collapsed.hidden);
+    const summaryText = localizedCollapseSummary(collapsed.hidden);
 
     const innerWidth = width - 2;
     const lines: string[] = [];
@@ -545,7 +564,7 @@ export class TasksBrowserComponent extends Container {
 
     const description =
       singleLine((task.item || task.task || "").slice(0, 30)) ||
-      "(no description)";
+      t("browser.noDescription");
     let desc = truncateToWidth(description, descBudget, ELLIPSIS);
     // rpiv-todo semantics: completed tasks render dim + strikethrough.
     if (task.status === "done") {
@@ -572,51 +591,51 @@ export class TasksBrowserComponent extends Container {
     const innerHeight = Math.max(0, height - 2);
     const task = this.sortedVisible[this.selectedIndex];
     if (task === undefined) {
-      const empty = styledFg(this.theme, "muted", "Select a task from the list.");
+      const empty = styledFg(this.theme, "muted", t("browser.selectTask"));
       const lines: string[] = [empty];
       while (lines.length < innerHeight) lines.push("");
-      return this.renderFrame("Detail", lines, width, height);
+      return this.renderFrame(t("browser.detail"), lines, width, height);
     }
 
     const label = (text: string): string => styledFg(this.theme, "muted", text.padEnd(14));
     const value = (text: string): string => styledFg(this.theme, "text", text);
 
     const lines: string[] = [
-      `${label("Task ID:")}${value(task.id)}`,
-      `${label("Status:")}${styledFg(this.theme, statusColorName(task.status), statusLabel(task.status))}`,
-      `${label("Description:")}${value(singleLine((task.item || task.task || "").slice(0, 50)) || "—")}`,
-      `${label("Agent type:")}${value(task.type)}`,
-      `${label("Model:")}${value(task.model)}`,
-      `${label("Turns:")}${value(String(task.turns))}`,
-      `${label("Tokens:")}${value(`↑${task.usage.input} ↓${task.usage.output}`)}`,
-      `${label("Cost:")}${value(task.usage.cost === 0 ? "$0" : `$${task.usage.cost.toFixed(4)}`)}`,
+      `${label(t("browser.taskId"))}${value(task.id)}`,
+      `${label(t("browser.status"))}${styledFg(this.theme, statusColorName(task.status), localizedStatus(task.status))}`,
+      `${label(t("browser.description"))}${value(singleLine((task.item || task.task || "").slice(0, 50)) || "—")}`,
+      `${label(t("browser.agentType"))}${value(task.type)}`,
+      `${label(t("browser.model"))}${value(task.model)}`,
+      `${label(t("browser.turns"))}${value(String(task.turns))}`,
+      `${label(t("browser.tokens"))}${value(`↑${task.usage.input} ↓${task.usage.output}`)}`,
+      `${label(t("browser.cost"))}${value(task.usage.cost === 0 ? "$0" : `$${task.usage.cost.toFixed(4)}`)}`,
     ];
 
     const dur = task.startTime
       ? task.endTime
         ? formatTime(task.endTime - task.startTime)
-        : formatTime(Date.now() - task.startTime) + " (running)"
+        : formatTime(Date.now() - task.startTime) + t("browser.runningSuffix")
       : "—";
-    lines.push(`${label("Duration:")}${value(dur)}`);
+    lines.push(`${label(t("browser.duration"))}${value(dur)}`);
 
     if (task.currentAction) {
-      lines.push(`${label("Action:")}${styledFg(this.theme, "dim", singleLine(task.currentAction).slice(0, 50))}`);
+      lines.push(`${label(t("browser.action"))}${styledFg(this.theme, "dim", singleLine(task.currentAction).slice(0, 50))}`);
     }
     if (task.error) {
-      lines.push(`${label("Error:")}${styledFg(this.theme, "error", singleLine(task.error).slice(0, 50))}`);
+      lines.push(`${label(t("browser.error"))}${styledFg(this.theme, "error", singleLine(task.error).slice(0, 50))}`);
     }
 
     while (lines.length < innerHeight) lines.push("");
-    return this.renderFrame("Detail", lines, width, height);
+    return this.renderFrame(t("browser.detail"), lines, width, height);
   }
 
   private renderPreviewFrame(width: number, height: number): string[] {
     const innerHeight = Math.max(0, height - 2);
     const task = this.sortedVisible[this.selectedIndex];
     if (task === undefined) {
-      const lines: string[] = [styledFg(this.theme, "muted", "No task selected.")];
+      const lines: string[] = [styledFg(this.theme, "muted", t("browser.noTaskSelected"))];
       while (lines.length < innerHeight) lines.push("");
-      return this.renderFrame("Preview Output", lines, width, height);
+      return this.renderFrame(t("browser.previewOutput"), lines, width, height);
     }
 
     // Use real output from task.outputLines, fallback to outputPreview
@@ -627,14 +646,14 @@ export class TasksBrowserComponent extends Container {
     } else if (this.props.outputPreview && this.props.outputPreview.length > 0) {
       body = this.props.outputPreview;
     } else {
-      body = "[no output captured]";
+      body = t("browser.noOutput");
     }
 
     const rawLines = body.split("\n");
     const tailLines = rawLines.slice(-innerHeight);
     const styled = tailLines.map((line) => styledFg(this.theme, "dim", line));
     while (styled.length < innerHeight) styled.push("");
-    return this.renderFrame("Preview Output", styled, width, height);
+    return this.renderFrame(t("browser.previewOutput"), styled, width, height);
   }
 
   // ── Too small fallback ─────────────────────────────────────────
@@ -644,7 +663,7 @@ export class TasksBrowserComponent extends Container {
     const msg = styledFg(
       this.theme,
       "error",
-      `Terminal too small (need ≥ ${MIN_WIDTH} × ${MIN_HEIGHT})`,
+      t("browser.tooSmall", { w: MIN_WIDTH, h: MIN_HEIGHT }),
     );
     lines.push(fitExactly(msg, width));
     for (let i = 1; i < rows; i++) lines.push(" ".repeat(width));
@@ -705,24 +724,22 @@ export class TasksBrowserComponent extends Container {
   }
 
   private renderViewer(width: number): string[] {
-    const t = this.theme;
-    const rows = 24;
-    const innerW = width - 2;
+    const rows = this.viewportRows;
 
     // Header
-    const task = this.sortedVisible.find((t) => t.id === this.viewerTaskId);
-    const modeTitle = this.viewerMode === "conversation" ? "CONVERSATION" : "OUTPUT";
-    const titleText = styledBoldFg(t, "accent", ` ${modeTitle}: ${this.viewerTaskId} `);
-    const statusText = task ? styledFg(t, statusColorName(task.status), ` ${statusLabel(task.status)} `) : "";
+    const task = this.sortedVisible.find((item) => item.id === this.viewerTaskId);
+    const modeTitle = this.viewerMode === "conversation" ? t("browser.conversationTitle") : t("browser.outputTitle");
+    const titleText = styledBoldFg(this.theme, "accent", ` ${modeTitle}: ${this.viewerTaskId} `);
+    const statusText = task ? styledFg(this.theme, statusColorName(task.status), ` ${localizedStatus(task.status)} `) : "";
     const header = fitExactly(titleText + statusText, width);
 
     // Footer
     const totalLines = this.viewerOutputLines.length;
-    const key = (s: string) => styledBoldFg(t, "accent", s);
-    const dim = (s: string) => styledFg(t, "muted", s);
+    const key = (s: string) => styledBoldFg(this.theme, "accent", s);
+    const dim = (s: string) => styledFg(this.theme, "muted", s);
     const position = `${this.viewerScrollTop + 1}-${Math.min(this.viewerScrollTop + rows - 4, totalLines)} / ${totalLines}`;
     const footer = fitExactly(
-      ` ${key("↑↓")} ${dim("scroll")}  ${key("g/G")} ${dim("top/bottom")}  ${key("Q/Esc")} ${dim("close")}   ${styledFg(t, "muted", position)}`,
+      ` ${key("↑↓")} ${dim(t("browser.scroll"))}  ${key("g/G")} ${dim(t("browser.topBottom"))}  ${key("Q/Esc")} ${dim(t("browser.close"))}   ${styledFg(this.theme, "muted", position)}`,
       width,
     );
 
@@ -730,13 +747,13 @@ export class TasksBrowserComponent extends Container {
     const bodyHeight = Math.max(4, rows - 4);
     if (totalLines === 0) {
       const emptyMsg = this.viewerMode === "conversation"
-        ? "[no conversation captured — 子代理运行期间按 C 查看]"
-        : "[no output captured]";
-      const lines: string[] = [styledFg(t, "muted", emptyMsg)];
+        ? t("browser.noConversation")
+        : t("browser.noOutput");
+      const lines: string[] = [styledFg(this.theme, "muted", emptyMsg)];
       while (lines.length < bodyHeight) lines.push("");
       return [
         fitExactly(header, width),
-        ...this.renderFrame("Output", lines, width, bodyHeight),
+        ...this.renderFrame(t("browser.output"), lines, width, bodyHeight),
         fitExactly(footer, width),
       ];
     }
@@ -747,13 +764,35 @@ export class TasksBrowserComponent extends Container {
     }
 
     const visibleLines = this.viewerOutputLines.slice(this.viewerScrollTop, this.viewerScrollTop + bodyHeight);
-    const styledLines = visibleLines.map((line) => styledFg(t, "text", line));
+    const styledLines = visibleLines.map((line) => styledFg(this.theme, "text", line));
     while (styledLines.length < bodyHeight) styledLines.push("");
 
     return [
       fitExactly(header, width),
-      ...this.renderFrame("Output", styledLines, width, bodyHeight),
+      ...this.renderFrame(t("browser.output"), styledLines, width, bodyHeight),
       fitExactly(footer, width),
     ];
   }
+}
+
+function localizedStatus(status: string): string {
+  switch (status) {
+    case "done": return t("browser.status.done");
+    case "failed": return t("browser.status.failed");
+    case "aborted": return t("browser.status.aborted");
+    case "running": return t("browser.status.running");
+    default: return t("browser.status.pending");
+  }
+}
+
+function localizedCollapseSummary(hidden: CollapseCounts): string | null {
+  const total = hidden.done + hidden.running + hidden.pending + hidden.failed + hidden.aborted;
+  if (total <= 0) return null;
+  const parts: string[] = [];
+  if (hidden.done > 0) parts.push(t("browser.hiddenDone", { n: hidden.done }));
+  if (hidden.running > 0) parts.push(t("browser.hiddenRunning", { n: hidden.running }));
+  if (hidden.pending > 0) parts.push(t("browser.hiddenPending", { n: hidden.pending }));
+  const interrupted = hidden.failed + hidden.aborted;
+  if (interrupted > 0) parts.push(t("browser.hiddenInterrupted", { n: interrupted }));
+  return parts.length > 0 ? t("browser.moreDetail", { n: total, parts: parts.join(", ") }) : t("browser.more", { n: total });
 }

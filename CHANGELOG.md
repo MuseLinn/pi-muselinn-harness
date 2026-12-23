@@ -2,6 +2,21 @@
 
 All notable changes to pi-muselinn-harness, in reverse chronological order.
 
+## 0.10.0
+
+**Pi 1.11 compatibility and host-API modernization:**
+
+- Raised the tested/devDependency line from `@earendil-works/pi-*` 0.83.0 to 1.11.0 and the peer floor to `>=1.4.0` (dialog stacking). CI typecheck now runs against the 1.11.x types.
+- Replaced `StringEnum()` from `@earendil-works/pi-ai` with a TypeBox `Type.Unsafe` JSON-schema enum. pi 1.5+ `StringEnum` returns a pi-schema `Schema`, which TypeBox `Static<>` no longer infers, so tool `execute()` params collapsed to `{}`.
+- Copied pi-tui `render()` output before mutating it. pi 1.6 returns `readonly string[]` and reuses cached arrays.
+- Reported swarm and background subagent usage through `pi.appendUsage()` (pi >= 1.8) so footer cost and `/session` stats include child sessions. Older hosts skip the call.
+- Marked ask/approval/pause/plan dialogs with `blocked` / `blockedKind` so OSC 7501 program status can show question vs permission waits (pi >= 1.5 / 1.6.1).
+- Registered `muselinn.plugin.json` `mcpServers` through `pi.registerMcpServer()` now that pi ships built-in MCP (0.99+). Hosts without that API still skip with a diagnostic.
+- Documented the new support matrix: tested on pi 1.11.0; recommended >= 1.8.0; minimum >= 1.4.0.
+- Task Explorer now sizes itself to the host terminal and, on pi hosts that accept `overlayOptions`, opens as a full-viewport overlay with `capturesViewportInput` so fullscreen page keys stay in the browser. Hosts that omit terminal size still fall back to the previous 24-row overlay.
+- Added English / Simplified Chinese UI strings for Task Explorer, pause, ask/approval dialogs, status lines, and slash-command descriptions. Locale resolves from `muselinn-tui.json` (`/tui locale en|zh-CN|auto`), `PI_MUSELINN_LOCALE`, then `LANG`. Tool schemas stay English.
+- Left math rendering to upstream pi-tui. Pi 1.11 already converts supported LaTeX to Unicode in Markdown; a second harness renderer would risk width and wrapping bugs across Windows Terminal, macOS Terminal, Linux terminals, and tmux.
+
 ## 0.9.23
 
 **Question dialog concurrency and dependency compatibility:**

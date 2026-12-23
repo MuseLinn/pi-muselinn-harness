@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { planArgumentCompletions } from "../completions.ts";
+import { t } from "../i18n/index.ts";
 
 /**
  * Get per-session state file path (inside session directory, keyed by sessionId).
@@ -42,7 +43,7 @@ function savePlanStateToSession(ctx: any, isActive: boolean, plan: any): void {
 export function registerPlanCommands(pi: any, planManager: PlanManager): void {
   // ── /plan command ──
   pi.registerCommand("plan", {
-    description: "Toggle plan mode on/off",
+    description: t("cmd.plan"),
     getArgumentCompletions: (prefix: string) => planArgumentCompletions(prefix),
     handler: async (args: string, ctx: any) => {
       const arg = (args || "").trim().toLowerCase();
@@ -56,9 +57,9 @@ export function registerPlanCommands(pi: any, planManager: PlanManager): void {
           // Re-enter plan mode if it was active (clearPlan reset state)
           const plan = planManager.enterPlanMode("Plan cleared");
           savePlanStateToSession(ctx, true, plan);
-          ctx.ui.notify("Plan content cleared. Plan mode still active.", "info");
+          ctx.ui.notify(t("plan.clearedActive"), "info");
         } else {
-          ctx.ui.notify("Plan cleared. No active plan mode.", "info");
+          ctx.ui.notify(t("plan.clearedIdle"), "info");
         }
         return;
       }
@@ -72,29 +73,29 @@ export function registerPlanCommands(pi: any, planManager: PlanManager): void {
       } else if (arg === "" || arg === "toggle") {
         turnOn = !planManager.isPlanModeActive();
       } else {
-        ctx.ui.notify(`Unknown plan subcommand: ${arg}`, "error");
+        ctx.ui.notify(t("plan.unknown", { arg }), "error");
         return;
       }
 
       if (turnOn) {
         if (planManager.isPlanModeActive()) {
-          ctx.ui.notify("Plan mode is already ON.", "info");
+          ctx.ui.notify(t("plan.alreadyOn"), "info");
           return;
         }
         const plan = planManager.enterPlanMode("User activated plan mode");
         savePlanStateToSession(ctx, true, plan);
         ctx.ui.setStatus("plan-mode", ctx.ui.theme.fg("warning", "plan"));
-        ctx.ui.notify(`Plan mode: ON\nPlan will be created here:\n${plan.path}`, "info");
+        ctx.ui.notify(t("plan.on", { path: plan.path }), "info");
       } else {
         if (!planManager.isPlanModeActive()) {
           ctx.ui.setStatus("plan-mode", undefined);
-          ctx.ui.notify("Plan mode is already OFF.", "info");
+          ctx.ui.notify(t("plan.alreadyOff"), "info");
           return;
         }
         planManager.exitPlanMode();
         savePlanStateToSession(ctx, false, null);
         ctx.ui.setStatus("plan-mode", undefined);
-        ctx.ui.notify("Plan mode: OFF", "info");
+        ctx.ui.notify(t("plan.off"), "info");
       }
     },
   });

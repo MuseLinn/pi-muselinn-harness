@@ -10,6 +10,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { EDITOR_STYLES, type EditorStyle } from "./box.ts";
+import { isLocaleSetting, type LocaleSetting } from "../i18n/index.ts";
 
 export interface TuiConfig {
   style: EditorStyle;
@@ -19,12 +20,15 @@ export interface TuiConfig {
   /** Shimmer sweep on the working message in the editor border.
    *  classic = cosine band, kitt = K.I.T.T. scanner, disabled = static. */
   shimmer: "classic" | "kitt" | "disabled";
+  /** UI language. `auto` follows PI_MUSELINN_LOCALE / LANG. */
+  locale: LocaleSetting;
 }
 
 export const DEFAULT_TUI_CONFIG: TuiConfig = {
   style: "boxed",
   modelInBorder: false,
   shimmer: "classic",
+  locale: "auto",
 };
 
 const CONFIG_FILENAME = "muselinn-tui.json";
@@ -48,6 +52,7 @@ function sanitize(raw: any): Partial<TuiConfig> {
     if (raw.shimmer === "classic" || raw.shimmer === "kitt" || raw.shimmer === "disabled") {
       out.shimmer = raw.shimmer;
     }
+    if (isLocaleSetting(raw.locale)) out.locale = raw.locale;
   }
   return out;
 }

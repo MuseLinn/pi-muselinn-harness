@@ -6,7 +6,8 @@
 // skills, sessionStart, mcpServers, hooks, commands, interface.
 // This module parses and validates the manifest; the adapter applies
 // it. mcpServers and interface are recorded with diagnostics (this
-// host does not consume them yet) rather than silently ignored.
+// host registers mcpServers with pi.registerMcpServer when available)
+// rather than silently ignored.
 // ============================================================
 
 import * as fs from "node:fs";
@@ -29,7 +30,7 @@ export interface PluginManifest {
   skills: string[];
   /** Text injected as context on the session's first turn. */
   sessionStart: string[];
-  /** Recorded + diagnostic (not consumed by this host). */
+  /** MCP servers declared by the plugin; the adapter registers them with pi. */
   mcpServers: Record<string, unknown>;
   hooks: PluginHookRule[];
   /** name → .md file (relative to the plugin dir), expanded as a slash command. */
@@ -83,10 +84,10 @@ export function parsePluginManifest(raw: any, pluginDir: string): LoadedPlugin {
     for (const t of ss) if (typeof t === "string" && t.trim()) m.sessionStart.push(t);
   }
 
-  // mcpServers / interface — recorded only
+  // mcpServers — recorded for the adapter to register with pi
   if (raw.mcpServers && typeof raw.mcpServers === "object") {
     m.mcpServers = raw.mcpServers;
-    diagnostics.push(`mcpServers declared (${Object.keys(raw.mcpServers).length}) — not consumed by this host, skipped`);
+    diagnostics.push(`mcpServers declared (${Object.keys(raw.mcpServers).length})`);
   }
   if (raw.interface && typeof raw.interface === "object") {
     m.interface = raw.interface;

@@ -4,6 +4,7 @@
 
 import type { PlanManager } from "./index.ts";
 import { permissionManager } from "../permission/index.ts";
+import { matchesLabel, t } from "../i18n/index.ts";
 import * as fs from "node:fs";
 
 /**
@@ -38,7 +39,7 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
       if (ctx.ui?.theme) {
         try { ctx.ui.setStatus("plan-mode", ctx.ui.theme.fg("warning", "plan")); } catch { /* ok */ }
       }
-      ctx.ui.notify("Entered plan mode. Explore codebase and write a plan.", "info");
+      ctx.ui.notify(t("plan.entered"), "info");
 
       return {
         content: [{
@@ -115,7 +116,7 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
       const handleReviewCancelled = () => {
         planManager.reenterForRevision();
         setPlanBadge();
-        ctx.ui.notify("Plan review cancelled/timed out — plan mode still active, plan preserved", "info");
+        ctx.ui.notify(t("plan.reviewCancelled"), "info");
         return {
           content: [{
             type: "text",
@@ -128,7 +129,7 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
       if (permissionManager.getMode() === "auto") {
         planManager.approvePlan();
         clearPlanBadge();
-        ctx.ui.notify("Plan auto-approved (auto mode).", "success");
+        ctx.ui.notify(t("plan.autoApproved"), "success");
         return {
           content: [{ type: "text", text: `Plan auto-approved. All tools are now available.\nNote: this plan was auto-approved without user review — the user has NOT explicitly approved it. Follow the user's original instructions on whether to proceed, but do NOT start editing source files unless the user's request explicitly asked for code changes.\n\nExecute the plan when the user confirms.` }],
         };
@@ -165,14 +166,14 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
       // If alternatives provided, show them first then action buttons
       if (validAlternatives.length > 0) {
         const altLabels = validAlternatives.map((a) => a.label);
-        const allOptions = [...altLabels, "Approve", "Reject", "Revise"];
+        const allOptions = [...altLabels, t("plan.approve"), t("plan.reject"), t("plan.revise")];
 
         // Loop: select → revise input (Esc/empty → back to select)
         while (true) {
           const choice = await ctx.ui.select(
-            `Plan Review:\n\n${planPreview}\n\nChoose an approach:`,
+            t("plan.reviewAlts", { plan: planPreview }),
             allOptions,
-            { timeout: 600000 } // a human needs more than 60s to review a plan
+            { timeout: 600000, blockedKind: "permission" } // a human needs more than 60s to review a plan
           );
 
           // Cancelled / timed out: preserve the plan, keep plan mode active.
@@ -185,26 +186,26 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
             const selected = validAlternatives.find((a) => a.label === choice)!;
             planManager.approvePlan();
             clearPlanBadge();
-            ctx.ui.notify(`Plan approved with approach: ${choice}`, "success");
+            ctx.ui.notify(t("plan.approvedApproach", { choice }), "success");
             return {
               content: [{ type: "text", text: `Plan approved with approach: ${choice}\n${selected.description}\n\nYou can now execute the plan.` }],
             };
           }
 
-          if (choice === "Approve") {
+          if (matchesLabel(choice, "plan.approve")) {
             planManager.approvePlan();
             clearPlanBadge();
-            ctx.ui.notify("Plan approved! Execution can begin.", "success");
+            ctx.ui.notify(t("plan.approved"), "success");
             return { content: [{ type: "text", text: `Plan approved. You can now execute the plan.` }] };
-          } else if (choice === "Reject") {
+          } else if (matchesLabel(choice, "plan.reject")) {
             planManager.rejectPlan("User rejected");
             clearPlanBadge();
-            ctx.ui.notify("Plan rejected.", "info");
+            ctx.ui.notify(t("plan.rejected"), "info");
             return { content: [{ type: "text", text: `Plan rejected. Modify your plan and try again.` }] };
           } else {
             // Revise: collect user feedback, then re-enter plan mode.
             const feedback = await ctx.ui.input(
-              `Plan Review — What changes would you like?`,
+              t("plan.revisePrompt"),
               "",
               { timeout: 600000 }
             );
@@ -214,7 +215,7 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
             if (!trimmed) continue; // empty input → loop back
             planManager.reenterForRevision(trimmed);
             setPlanBadge();
-            ctx.ui.notify(`Plan revision requested. Feedback: ${trimmed.slice(0, 60)}`, "info");
+            ctx.ui.notify(t("plan.revised", { feedback: trimmed.slice(0, 60) }), "info");
             return {
               content: [{ type: "text", text: `Plan revision requested.\nYour feedback: ${trimmed}\n\nModify your plan based on the feedback above, then call exit_plan_mode when ready.` }],
             };
@@ -223,14 +224,14 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
       }
 
       // No alternatives: simple Approve/Reject/Revise
-      const options = ["Approve", "Reject", "Revise"];
+      const options = [t("plan.approve"), t("plan.reject"), t("plan.revise")];
 
       // Loop: select → revise input (Esc/empty → back to select)
       while (true) {
         const choice = await ctx.ui.select(
-          `Plan Review:\n\n${planPreview}`,
+          t("plan.review", { plan: planPreview }),
           options,
-          { timeout: 600000 } // a human needs more than 60s to review a plan
+          { timeout: 600000, blockedKind: "permission" } // a human needs more than 60s to review a plan
         );
 
         // Cancelled / timed out: preserve the plan, keep plan mode active.
@@ -238,20 +239,20 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
           return handleReviewCancelled();
         }
 
-        if (choice === "Approve") {
+        if (matchesLabel(choice, "plan.approve")) {
           planManager.approvePlan();
           clearPlanBadge();
-          ctx.ui.notify("Plan approved! Execution can begin.", "success");
+          ctx.ui.notify(t("plan.approved"), "success");
           return { content: [{ type: "text", text: `Plan approved. You can now execute the plan.` }] };
-        } else if (choice === "Reject") {
+        } else if (matchesLabel(choice, "plan.reject")) {
           planManager.rejectPlan("User rejected");
           clearPlanBadge();
-          ctx.ui.notify("Plan rejected.", "info");
+          ctx.ui.notify(t("plan.rejected"), "info");
           return { content: [{ type: "text", text: `Plan rejected. Modify your plan and try again.` }] };
         } else {
           // Revise: collect user feedback, then re-enter plan mode.
           const feedback = await ctx.ui.input(
-            `Plan Review — What changes would you like?`,
+            t("plan.revisePrompt"),
             "",
             { timeout: 600000 }
           );
@@ -261,7 +262,7 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
           if (!trimmed) continue; // empty input → loop back
           planManager.reenterForRevision(trimmed);
           setPlanBadge();
-          ctx.ui.notify(`Plan revision requested. Feedback: ${trimmed.slice(0, 60)}`, "info");
+          ctx.ui.notify(t("plan.revised", { feedback: trimmed.slice(0, 60) }), "info");
           return {
             content: [{ type: "text", text: `Plan revision requested.\nYour feedback: ${trimmed}\n\nModify your plan based on the feedback above, then call exit_plan_mode when ready.` }],
           };

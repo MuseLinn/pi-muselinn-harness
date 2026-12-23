@@ -33,6 +33,8 @@ import {
   transcriptPathFor,
 } from "../packages/core/swarm/transcript";
 import { promptWithSteering } from "../packages/core/swarm/steering";
+import { addMessageUsage, emptyUsageTotals } from "../packages/core/usage/record";
+import { reportSubagentUsage } from "../usage";
 
 export type { BackgroundTaskEntry } from "../packages/core/task/state";
 
@@ -461,6 +463,7 @@ async function runBackgroundSession(
   let unsub: (() => void) | null = null;
   let unlinkAbort: (() => void) | null = null;
   let timedOut = false;
+  const usageTotals = emptyUsageTotals();
   const subagentType = tools.includes("bash") ? "coder" : "explore";
   try { void hookEngine.fire("SubagentStart", { subagent_type: subagentType, task_id: taskId }, { matcherText: subagentType }); } catch { /* hooks fail open */ }
   const timeoutTimer = setTimeout(() => {
@@ -483,6 +486,7 @@ async function runBackgroundSession(
         if (texts.length > 0) {
           backgroundManager.appendOutput(taskId, texts.map((p: any) => p.text || ""));
         }
+        if (msg.usage) addMessageUsage(usageTotals, msg.usage);
       }
       // Transcript 落盘 (bg tasks: disk only, no in-memory lines)
       if (sessionDir) {
@@ -506,6 +510,14 @@ async function runBackgroundSession(
     }
 
     await promptWithSteering(session, prompt, { source: "extension" });
+    try {
+      reportSubagentUsage({
+        provider: model?.provider,
+        model: model?.id,
+        totals: usageTotals,
+        note: `background:${taskId}`,
+      });
+    } catch { /* usage reporting must never fail the task */ }
 
     // The 30-min timer fires via session.abort(), which may resolve (not
     // reject) prompt() — check the flag on the success path too.

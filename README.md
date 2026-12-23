@@ -59,7 +59,7 @@ You should see the editor switch styles and a `swarm` status label; when the mod
 
 ## Installation details
 
-Compatible with pi 0.81.x–0.83.x on macOS, Ubuntu, and Windows · Node 24/26 · CI matrix: macOS + Ubuntu + Windows.
+Tested with pi 1.11.0 on macOS, Ubuntu, and Windows · Node 24/26 · CI matrix: macOS + Ubuntu + Windows. Recommended host: pi >= 1.8.0 (subagent usage in the footer). Minimum: pi >= 1.4.0.
 
 Alternatively, install from Git:
 
@@ -175,7 +175,7 @@ Everything works out of the box — **no companion extensions required**. Tools 
 
   The first content line carries a prompt chevron (`│❯ text │`), padding is
   clamped to ≥2 so the bars never touch the text or cursor.
-- **`/tui` command** — hot-switch styles without restarting (pi preserves text/focus/keybindings when swapping editors); `/tui timing` shows render timing; config persisted to `~/.pi/agent/muselinn-tui.json` (project `.pi/` override)
+- **`/tui` command** — hot-switch styles without restarting (pi preserves text/focus/keybindings when swapping editors); `/tui locale en|zh-CN|auto` switches harness UI language; `/tui timing` shows render timing; config persisted to `~/.pi/agent/muselinn-tui.json` (project `.pi/` override)
 - **Plan badge** — `plan` text badge on the top border while plan mode is active (no border recoloring — zero conflict with pi's thinking-level colors)
 - **Timing probe** — `PI_MUSELINN_HARNESS_TUI_TIMING=1` records editor `render()` P50/P99; spinner only ticks at 250 ms while the agent works
 - **Shimmer working message (OMP-style)** — the working label in the editor border gets a wall-clock driven light-band sweep (`classic` cosine band or `kitt` K.I.T.T. scanner); the crest paints accent+bold so dim text stays legible mid-animation. `low: dim / mid: muted / high: accent` by default; `/tui shimmer <classic|kitt|disabled>` switches live, config persisted
@@ -205,7 +205,7 @@ Everything works out of the box — **no companion extensions required**. Tools 
 - **Full web access via [pi-web-access](https://pi.dev/packages/pi-web-access)** — recommended companion for `web_search` / `fetch_content` (multi-provider search, GitHub repo cloning, PDF / YouTube / local-video understanding). Its `web_search` and `fetch_content` tools sit in the permission system's read-only allowlist — auto-approved in every mode, including plan mode, so no approval prompts interrupt the flow. Install: `pi install npm:pi-web-access`
 
 ### Plugins (declarative bundles)
-- **`muselinn.plugin.json`** — six declarative capabilities: `skills` (skill dirs merged into discovery), `sessionStart` (context injected on the session's first turn), `hooks` (merged into the `[[hooks]]` engine), `commands` (.md files become slash commands), plus `mcpServers` / `interface` recorded with skipped-diagnostics
+- **`muselinn.plugin.json`** — six declarative capabilities: `skills` (skill dirs merged into discovery), `sessionStart` (context injected on the session's first turn), `hooks` (merged into the `[[hooks]]` engine), `commands` (.md files become slash commands), `mcpServers` registered with pi's built-in MCP host (`pi.registerMcpServer`), and `interface` recorded with skipped-diagnostics
 - **Discovery** — project `.pi/plugins/*/` then user `~/.pi/agent/plugins/*/`, first-wins name dedupe; `/plugins` lists capabilities and diagnostics
 
 ### Output truncation
@@ -230,6 +230,7 @@ Everything works out of the box — **no companion extensions required**. Tools 
 | `/plan` | Toggle plan mode (`on`, `off`, `clear` also supported) |
 | `/mode auto\|yolo\|manual` | Switch permission mode |
 | `/tui style plain\|boxed\|compact` | Switch editor style |
+| `/tui locale en\|zh-CN\|auto` | Switch harness UI language |
 
 > `/goal` `/swarm` `/plan` `/mode` `/tui` all support Tab completion.
 
@@ -316,7 +317,7 @@ pi-muselinn-harness/
 
 ## Tests
 
-Pure node-level unit tests, no model quota needed (29 suites, 830+ assertions):
+Pure node-level unit tests, no model quota needed (30 suites, 830+ assertions):
 
 ```bash
 npm test                                        # all suites (node tests/run-all.mjs)
@@ -352,7 +353,10 @@ node tests/truncation.test.mjs                    # tool-result spill + window-a
 node tests/approval-rpc.test.mjs                  # RPC approval fallback (select/confirm) — 21
 node tests/resume-guard.test.mjs                  # swarm resume validation — 6
 node tests/webfetch.test.mjs                      # web extraction — 12
-node tests/plugin.test.mjs                        # plugin manifest/discovery — 17
+node tests/plugin.test.mjs                        # plugin manifest/discovery/mcp map
+node tests/usage.test.mjs                         # subagent usage records + string enum
+node tests/i18n.test.mjs                          # locale resolution + catalog parity
+node tests/task-browser.test.mjs                  # task explorer layout, fallback, i18n render
 node tests/renderer.test.mjs                      # incremental renderer buffer/tree — 16
 node tests/stream-rules.test.mjs                  # stream entry rules — 14
 ```
@@ -364,14 +368,13 @@ node 24/26 — on every push and PR.
 
 ## Roadmap
 
-- **i18n** — bilingual harness UI text and notifications (docs are already split en/zh-CN; the project page has an EN/中 toggle)
-- **Math renderer graduation** — merge `feature/math-renderer` once compaction-path context safety is confirmed
 - **Clustered diff preview** — kimi-style ±3-line clustered diffs in edit/write approval messages (deferred from the P1 batch)
-- **True fullscreen** — the pause overlay already covers the whole terminal (shipped in 0.9.19); container-swap fullscreen for the task browser (kimi tasks-browser pattern) is still open — no alt-screen, preserving terminal scrollback
+
+Harness UI language is English or Simplified Chinese (`/tui locale`). Math in assistant messages is rendered by pi-tui as Unicode; this package does not add a second formula renderer, because image protocols and extra typesetting are not reliable across Windows Terminal, macOS Terminal, Linux terminals, and tmux.
 
 ## Dependencies
 
-- Pi >= 0.80.0
+- Pi >= 1.4.0 (tested on 1.11.0; recommended >= 1.8.0)
 - `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `@earendil-works/pi-tui` (peers)
 - `typebox`
 
@@ -385,7 +388,7 @@ questions on older pi versions.
 
 ## Experimental branches
 
-- [`feature/math-renderer`](https://github.com/MuseLinn/pi-muselinn-harness/tree/feature/math-renderer) — renders `$$...$$` display math in assistant messages via [txm](https://github.com/thatmagicalcat/txm) (cell-based 2D typesetting, works in Windows Terminal; no image protocol). Context-safe: the original Markdown is restored before every LLM call. Enable with `/tui math on` after `cargo install txm`.
+- [`feature/math-renderer`](https://github.com/MuseLinn/pi-muselinn-harness/tree/feature/math-renderer) — earlier experiment that rendered `$$...$$` via txm. Current pi-tui already converts supported LaTeX to Unicode, so this package does not ship a second math renderer.
 
 ## Acknowledgments
 

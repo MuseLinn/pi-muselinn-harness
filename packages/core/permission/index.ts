@@ -153,7 +153,7 @@ export class PermissionManager {
           const approved = await ctx.ui.confirm(
             'Approval Required',
             result.message || `Tool: ${toolName}\n\nAllow?`,
-            { signal: ctx?.signal }
+            { signal: ctx?.signal, blockedKind: "permission" }
           );
           try { void hookEngine.fire('PermissionResult', { tool_name: toolName, policy: policy.name, approved: !!approved }, { matcherText: toolName, cwd }); } catch { /* hooks fail open */ }
           if (!approved) {

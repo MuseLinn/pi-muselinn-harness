@@ -10,7 +10,7 @@
 
 /** The component protocol (mirrors pi-tui's render(width) contract). */
 export interface Renderable {
-  render(width: number): string[];
+  render(width: number): readonly string[];
   /** Optional cheap state fingerprint for frame-level damage tracking. */
   fingerprint?(): unknown;
   /** Optional hook: external state changed, drop cached output. */
@@ -46,7 +46,7 @@ export class ComponentStack implements Renderable {
   }
 
   /** Lines for one child, using the damage cache when valid. */
-  private childLines(child: Renderable, width: number): string[] {
+  private childLines(child: Renderable, width: number): readonly string[] {
     const fp = child.fingerprint?.();
     const hasFingerprint = child.fingerprint !== undefined;
     const entry = this.cache.get(child);
@@ -58,7 +58,7 @@ export class ComponentStack implements Renderable {
     ) {
       return entry.lines;
     }
-    const lines = child.render(width);
+    const lines = [...child.render(width)];
     this.cache.set(child, {
       fingerprint: fp,
       hasFingerprint,
@@ -69,7 +69,7 @@ export class ComponentStack implements Renderable {
     return lines;
   }
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     const out: string[] = [];
     for (const child of this.children) {
       out.push(...this.childLines(child, width));

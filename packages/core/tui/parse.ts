@@ -8,6 +8,7 @@
 // ============================================================
 
 import { EDITOR_STYLES, type EditorStyle } from "./box.ts";
+import { LOCALE_SETTINGS, type LocaleSetting } from "../i18n/index.ts";
 
 export const SHIMMER_MODES = ["classic", "kitt", "disabled"] as const;
 export type ShimmerMode = (typeof SHIMMER_MODES)[number];
@@ -16,6 +17,7 @@ export type TuiCommand =
   | { kind: "status" }
   | { kind: "style"; style: EditorStyle }
   | { kind: "shimmer"; shimmer: ShimmerMode }
+  | { kind: "locale"; locale: LocaleSetting }
   | { kind: "timing" }
   | { kind: "error"; message: string };
 
@@ -38,6 +40,14 @@ export function parseTuiArgs(args: string): TuiCommand {
     }
     return { kind: "error", message: `Usage: /tui shimmer <${SHIMMER_MODES.join("|")}>` };
   }
+  if (sub === "locale") {
+    const locale = (tokens[1] || "").trim();
+    const normalized = locale.toLowerCase() === "zh-cn" || locale.toLowerCase() === "zh" ? "zh-CN" : locale.toLowerCase();
+    if ((LOCALE_SETTINGS as readonly string[]).includes(normalized) || normalized === "zh-CN") {
+      return { kind: "locale", locale: (normalized === "zh-CN" ? "zh-CN" : normalized) as LocaleSetting };
+    }
+    return { kind: "error", message: "Usage: /tui locale <en|zh-CN|auto>" };
+  }
   if (sub === "timing") {
     return { kind: "timing" };
   }
@@ -46,6 +56,6 @@ export function parseTuiArgs(args: string): TuiCommand {
   }
   return {
     kind: "error",
-    message: "Usage: /tui style <plain|boxed|compact> | /tui shimmer <classic|kitt|disabled> | /tui timing",
+    message: "Usage: /tui style <plain|boxed|compact> | /tui shimmer <classic|kitt|disabled> | /tui locale <en|zh-CN|auto> | /tui timing",
   };
 }

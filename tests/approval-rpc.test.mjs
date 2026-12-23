@@ -44,6 +44,8 @@ function loadTs(file) {
 const EXT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
 const { permissionManager } = loadTs(`${EXT}/packages/core/permission/index.ts`);
 const { approvalViaRpcUi } = loadTs(`${EXT}/packages/core/permission/approval-rpc.ts`);
+const i18n = loadTs(`${EXT}/packages/core/i18n/index.ts`);
+i18n.setLocaleSetting("en");
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = "") {
@@ -80,6 +82,7 @@ const call = (ui, tool = "edit", title = "Title", message = "msg") =>
     lastSelectOpts.options[0] === "Allow once" && lastSelectOpts.options[2] === "Deny",
     JSON.stringify(lastSelectOpts.options));
   check("unit: abort signal passed to select", lastSelectOpts.opts?.signal === signal, JSON.stringify(lastSelectOpts.opts));
+  check("unit: permission blockedKind passed to select", lastSelectOpts.opts?.blockedKind === "permission", JSON.stringify(lastSelectOpts.opts));
 }
 
 {

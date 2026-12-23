@@ -22,6 +22,7 @@ import { renderTiming, isTimingEnabled } from "../packages/core/tui/timing";
 import { tuiArgumentCompletions } from "../packages/core/completions";
 import { getSpinnerFrames } from "../packages/core/swarm/helpers";
 import { FRAME_INTERVAL_MS } from "../packages/core/swarm/types";
+import { getLocale, getLocaleSetting, setLocaleSetting, t, type LocaleSetting } from "../packages/core/i18n/index";
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
@@ -34,6 +35,7 @@ interface TuiRuntime {
   modelInBorder: boolean;
   /** Loaded shimmer mode (classic | kitt | disabled). */
   shimmer: "classic" | "kitt" | "disabled";
+  locale: LocaleSetting;
   editor: MuselinnEditor | null;
   working: boolean;
   workingMessage: string | undefined;
@@ -50,6 +52,7 @@ const rt: TuiRuntime = {
   style: "boxed",
   modelInBorder: false,
   shimmer: "classic",
+  locale: "auto",
   editor: null,
   working: false,
   workingMessage: undefined,
@@ -221,7 +224,7 @@ function setWorking(working: boolean, message?: string): void {
 // ── Config helpers ────────────────────────────────────────────
 
 function persistConfig(): void {
-  const config: TuiConfig = { style: rt.style, modelInBorder: rt.modelInBorder, shimmer: rt.shimmer };
+  const config: TuiConfig = { style: rt.style, modelInBorder: rt.modelInBorder, shimmer: rt.shimmer, locale: rt.locale };
   saveTuiConfig(config);
 }
 
@@ -231,15 +234,17 @@ export function registerTui(pi: ExtensionAPI): void {
   rt.pi = pi;
 
   pi.on("session_start", (_event, ctx) => {
-    if (!ctx.hasUI) return;
-    rt.ctx = ctx;
-
     let config: TuiConfig;
     try {
       config = loadTuiConfig(ctx.sessionManager.getCwd());
     } catch {
-      config = { style: "boxed", modelInBorder: false, shimmer: "classic" };
+      config = { style: "boxed", modelInBorder: false, shimmer: "classic", locale: "auto" };
     }
+    rt.locale = config.locale;
+    setLocaleSetting(config.locale);
+
+    if (!ctx.hasUI) return;
+    rt.ctx = ctx;
 
     // Reset per-session working state before re-applying chrome.
     rt.working = false;
@@ -248,6 +253,8 @@ export function registerTui(pi: ExtensionAPI): void {
     rt.lastRenderAt = 0;
     rt.modelInBorder = config.modelInBorder;
     rt.shimmer = config.shimmer;
+    rt.locale = config.locale;
+    setLocaleSetting(config.locale);
 
     applyStyleToUi(ctx.ui, config.style);
   });
@@ -264,17 +271,17 @@ export function registerTui(pi: ExtensionAPI): void {
       case "thinking_start":
       case "thinking_delta":
       case "thinking_end":
-        setWorking(true, "Thinking");
+        setWorking(true, t("tui.thinking"));
         break;
       case "text_start":
       case "text_delta":
       case "text_end":
-        setWorking(true, "Streaming");
+        setWorking(true, t("tui.streaming"));
         break;
       case "toolcall_start":
       case "toolcall_delta":
       case "toolcall_end":
-        setWorking(true, "Running tools");
+        setWorking(true, t("tui.runningTools"));
         break;
       default:
         break;
@@ -283,12 +290,12 @@ export function registerTui(pi: ExtensionAPI): void {
 
   pi.on("tool_execution_start", (event: any) => {
     if (event?.toolCallId) rt.runningTools.add(event.toolCallId);
-    setWorking(true, "Running tools");
+    setWorking(true, t("tui.runningTools"));
   });
 
   pi.on("tool_execution_end", (event: any) => {
     if (event?.toolCallId) rt.runningTools.delete(event.toolCallId);
-    setWorking(true, rt.runningTools.size > 0 ? "Running tools" : undefined);
+    setWorking(true, rt.runningTools.size > 0 ? t("tui.runningTools") : undefined);
   });
 
   pi.on("agent_end", () => {
@@ -312,7 +319,7 @@ export function registerTui(pi: ExtensionAPI): void {
   });
 
   pi.registerCommand("tui", {
-    description: "Switch editor chrome (Kimi Code-style boxed editor)",
+    description: t("cmd.tui"),
     getArgumentCompletions: (prefix: string) => tuiArgumentCompletions(prefix),
     handler: async (args: string, ctx: any) => {
       if (!ctx?.hasUI) return;
@@ -321,12 +328,13 @@ export function registerTui(pi: ExtensionAPI): void {
       switch (cmd.kind) {
         case "status": {
           const lines = [
-            `tui: style=${rt.style} · modelInBorder=${rt.modelInBorder} · shimmer=${rt.shimmer}`,
+            t("tui.status", { style: rt.style, model: String(rt.modelInBorder), shimmer: rt.shimmer, locale: `${getLocaleSetting()} (${getLocale()})` }),
             "",
-            "usage:",
+            t("tui.usageHeader"),
             "  /tui                          show this status",
             "  /tui style <plain|boxed|compact>",
             "  /tui shimmer <classic|kitt|disabled>   working-message sweep",
+            "  /tui locale <en|zh-CN|auto>   UI language",
             "  /tui timing                   render timing (PI_MUSELINN_HARNESS_TUI_TIMING=1)",
           ];
           if (isTimingEnabled()) lines.push(renderTiming.format());
@@ -336,19 +344,26 @@ export function registerTui(pi: ExtensionAPI): void {
         case "style": {
           applyStyleToUi(ctx.ui, cmd.style);
           persistConfig();
-          ctx.ui.notify(`tui style: ${cmd.style}`, "info");
+          ctx.ui.notify(t("tui.styleSet", { style: cmd.style }), "info");
           break;
         }
         case "shimmer": {
           rt.shimmer = cmd.shimmer;
           persistConfig();
           try { rt.tui?.requestRender(); } catch { /* stale tui */ }
-          ctx.ui.notify(`tui shimmer: ${cmd.shimmer}`, "info");
+          ctx.ui.notify(t("tui.shimmerSet", { mode: cmd.shimmer }), "info");
+          break;
+        }
+        case "locale": {
+          rt.locale = cmd.locale;
+          setLocaleSetting(cmd.locale);
+          persistConfig();
+          ctx.ui.notify(t("tui.localeSet", { locale: `${cmd.locale} (${getLocale()})` }), "info");
           break;
         }
         case "timing": {
           if (!isTimingEnabled()) {
-            ctx.ui.notify("timing is off — restart pi with PI_MUSELINN_HARNESS_TUI_TIMING=1", "info");
+            ctx.ui.notify(t("tui.timingOff"), "info");
           } else {
             ctx.ui.notify(renderTiming.format(), "info");
           }

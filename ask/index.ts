@@ -38,17 +38,21 @@ import {
 } from "../packages/core/ask/types";
 import { QuestionDialogComponent, type QuestionsDialogResult } from "./dialog";
 import { backgroundManager } from "../task/index";
+import { t } from "../packages/core/i18n/index";
 
 /** Run the tabbed dialog over all questions; undefined = no UI available. */
 export async function showQuestionsDialog(
   ctx: any,
   specs: QuestionSpec[],
+  opts?: { blockedKind?: "question" | "permission" },
 ): Promise<QuestionsDialogResult | undefined> {
   if (!ctx?.hasUI || !ctx?.ui?.custom || specs.length === 0) return undefined;
   try {
+    const kind = opts?.blockedKind ?? "question";
     return await ctx.ui.custom(
       (_tui: any, theme: any, _kb: any, done: (r: QuestionsDialogResult) => void) =>
         new QuestionDialogComponent(specs, theme, done),
+      { blocked: { kind, message: specs[0]?.question || t("ask.blocked") } },
     );
   } catch {
     return undefined;
@@ -60,7 +64,7 @@ export async function showQuestionsDialog(
  * path); undefined = cancelled/no UI.
  */
 export async function showQuestionDialog(ctx: any, spec: QuestionSpec): Promise<string | undefined> {
-  const result = await showQuestionsDialog(ctx, [spec]);
+  const result = await showQuestionsDialog(ctx, [spec], { blockedKind: "permission" });
   if (!result || result.cancelled) return undefined;
   const answer = result.states[0]?.answer();
   if (answer === undefined) return undefined;

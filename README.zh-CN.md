@@ -59,7 +59,7 @@
 
 ## 安装细节
 
-已验证兼容 pi 0.81.x–0.83.x（macOS / Ubuntu / Windows）· Node 24/26 · CI 矩阵覆盖 macOS + Ubuntu + Windows。
+已在 pi 1.11.0 上验证（macOS / Ubuntu / Windows）· Node 24/26 · CI 矩阵覆盖 macOS + Ubuntu + Windows。推荐宿主 pi >= 1.8.0（子代理用量计入页脚）；最低 pi >= 1.4.0。
 
 也可以从 Git 安装：
 
@@ -154,7 +154,7 @@ pi install git:github.com/MuseLinn/pi-muselinn-harness
 - **闭合框编辑器** — 移植 Kimi Code 的 `wrapWithSideBorders`：pi-tui 默认只有上下横线，后处理为 `╭╮│╰╯` 闭合框；上边框嵌入 spinner + 工作状态（Thinking/Streaming/Running tools），`plain | boxed | compact` 三种样式，默认 boxed；模型名需要时配置 `"modelInBorder": true`
 
   首个内容行带提示符（`│❯ text │`），padding 最低 2，边框永不触碰文本/光标。
-- **`/tui` 命令** — `/tui style plain|boxed|compact` 热切换编辑器样式（不重启，保留文本/焦点/键位），`/tui timing` 查看渲染耗时；配置持久化到 `~/.pi/agent/muselinn-tui.json`（项目级 `.pi/` 覆盖）
+- **`/tui` 命令** — `/tui style plain|boxed|compact` 热切换编辑器样式（不重启，保留文本/焦点/键位），`/tui locale en|zh-CN|auto` 切换界面语言，`/tui timing` 查看渲染耗时；配置持久化到 `~/.pi/agent/muselinn-tui.json`（项目级 `.pi/` 覆盖）
 - **plan 徽标** — plan mode 激活时上边框显示 `plan` 文本徽标（不染边框色，与 pi 思考模式换色零冲突）
 - **性能探针** — `PI_MUSELINN_HARNESS_TUI_TIMING=1` 统计 editor `render()` 的 P50/P99；spinner 仅在工作时以 250ms 帧率驱动
 - **Shimmer 工作消息（OMP 风格）** — 编辑器边框里的工作状态文字带墙钟驱动的光带扫描（`classic` 余弦光带或 `kitt` K.I.T.T. 扫描灯）；亮头处 accent+bold 高亮，浅色文字在动画中也清晰。默认 `low: dim / mid: muted / high: accent`；`/tui shimmer <classic|kitt|disabled>` 热切换，配置持久化
@@ -186,7 +186,7 @@ pi install git:github.com/MuseLinn/pi-muselinn-harness
 - **完整联网能力：[pi-web-access](https://pi.dev/packages/pi-web-access)** — 推荐搭配的 `web_search` / `fetch_content` 扩展（多提供商搜索、GitHub 仓库克隆、PDF / YouTube / 本地视频理解）。其 `web_search` 与 `fetch_content` 已在权限系统的只读豁免名单中——所有模式（含 plan 模式）自动放行，不会打断审批弹窗。安装：`pi install npm:pi-web-access`
 
 ### Plugin 模块（声明式资源包）
-- **`muselinn.plugin.json`** — 六件套声明式能力：`skills`（skill 目录并入发现）、`sessionStart`（会话首轮注入上下文）、`hooks`（并入 `[[hooks]]` 引擎）、`commands`（.md 文件变 slash 命令），以及 `mcpServers` / `interface`（记录并给出 skipped 诊断）
+- **`muselinn.plugin.json`** — 六件套声明式能力：`skills`（skill 目录并入发现）、`sessionStart`（会话首轮注入上下文）、`hooks`（并入 `[[hooks]]` 引擎）、`commands`（.md 文件变 slash 命令），`mcpServers` 注册到 pi 内置 MCP（`pi.registerMcpServer`），以及 `interface`（记录并给出 skipped 诊断）
 - **发现机制** — 项目 `.pi/plugins/*/` 优先于用户 `~/.pi/agent/plugins/*/`，同名先到先得；`/plugins` 查看能力与诊断
 
 ### 输出截断
@@ -211,6 +211,7 @@ pi install git:github.com/MuseLinn/pi-muselinn-harness
 | `/plan` | 开关计划模式（也支持 `on`、`off`、`clear`） |
 | `/mode auto\|yolo\|manual` | 切换权限模式 |
 | `/tui style plain\|boxed\|compact` | 切换编辑器样式 |
+| `/tui locale en\|zh-CN\|auto` | 切换 harness 界面语言 |
 
 > `/goal` `/swarm` `/plan` `/mode` `/tui` 均支持 Tab 子命令/参数补全。
 
@@ -297,7 +298,7 @@ pi-muselinn-harness/
 
 ## 测试
 
-无需模型额度的 node 级单元测试（29 个套件，830+ 项断言）：
+无需模型额度的 node 级单元测试（30 个套件，830+ 项断言）：
 
 ```bash
 npm test                                        # 全部套件（node tests/run-all.mjs）
@@ -333,7 +334,8 @@ node tests/truncation.test.mjs                    # 结果落盘截断 + 窗口�
 node tests/approval-rpc.test.mjs                  # RPC 审批兜底（select/confirm）21 项
 node tests/resume-guard.test.mjs                  # swarm resume 守卫 6 项
 node tests/webfetch.test.mjs                      # web 内容提取 12 项
-node tests/plugin.test.mjs                        # 插件 manifest/发现 17 项
+node tests/plugin.test.mjs                        # 插件 manifest/发现/MCP 映射
+node tests/usage.test.mjs                         # 子代理用量记录 + string enum
 node tests/renderer.test.mjs                      # 增量渲染器 buffer/tree 16 项
 node tests/stream-rules.test.mjs                  # 流式 entry 规则 14 项
 ```
@@ -343,14 +345,13 @@ node tests/stream-rules.test.mjs                  # 流式 entry 规则 14 项
 
 ## Roadmap
 
-- **i18n** — harness 界面文案与通知双语化（文档已拆分中英；项目页已有 EN/中 切换）
-- **公式渲染转正** — 待压缩路径的上下文安全性确认后，合入 `feature/math-renderer`
 - **clustered diff 预览** — edit/write 审批消息中的 ±3 行聚簇 diff（P1 批次延迟项）
-- **真全屏** — 暂停遮罩已覆盖整个终端（0.9.19 已发布）；任务浏览器 container swap 全屏（kimi 任务浏览器模式）仍待做，不用 alt screen，保留终端 scrollback
+
+界面语言为英文或简体中文（`/tui locale`）。助手消息里的公式由 pi-tui 渲染为 Unicode；本扩展不再叠加第二套公式渲染，因为图像协议和额外排版在 Windows Terminal、macOS Terminal、Linux 终端和 tmux 上并不都能稳定工作。
 
 ## 依赖
 
-- Pi >= 0.80.0
+- Pi >= 1.4.0（已在 1.11.0 上验证；推荐 >= 1.8.0）
 - `@earendil-works/pi-coding-agent`、`@earendil-works/pi-ai`、`@earendil-works/pi-tui`（peers）
 - `typebox`
 
@@ -358,7 +359,7 @@ node tests/stream-rules.test.mjs                  # 流式 entry 规则 14 项
 
 ## 实验分支
 
-- [`feature/math-renderer`](https://github.com/MuseLinn/pi-muselinn-harness/tree/feature/math-renderer) — 通过 [txm](https://github.com/thatmagicalcat/txm) 在助手消息中渲染 `$$...$$` 显示公式（单元格级 2D 排版，Windows Terminal 可用；无图像协议）。上下文安全：每次 LLM 调用前恢复原始 Markdown。`cargo install txm` 后以 `/tui math on` 启用。
+- [`feature/math-renderer`](https://github.com/MuseLinn/pi-muselinn-harness/tree/feature/math-renderer) — 早期用 txm 渲染 `$$...$$` 的实验。当前 pi-tui 已能把支持的 LaTeX 转成 Unicode，因此本扩展不再附带第二套公式渲染。
 
 ## 致谢
 

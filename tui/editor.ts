@@ -99,7 +99,7 @@ export class MuselinnEditor extends CustomEditor {
     this.trackAutocompleteCloseForFullRender();
     const t0 = this.timing ? performance.now() : 0;
     const lines = super.render(width);
-    let out = lines;
+    let out: string[] = [...lines];
     if (lines.length > 0) {
       const paint = (s: string) => this.borderColor(s);
       if (this.chromeStyle === "compact") {

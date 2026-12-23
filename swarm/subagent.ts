@@ -32,6 +32,8 @@ import {
   transcriptPathFor,
 } from "../packages/core/swarm/transcript.ts";
 import { promptWithSteering } from "../packages/core/swarm/steering.ts";
+import { addMessageUsage, emptyUsageTotals } from "../packages/core/usage/record";
+import { reportSubagentUsage } from "../usage";
 
 // Append one output line with a hard array-length cap (oldest dropped first).
 function pushOutputLine(task: SubAgentTask, line: string): void {
@@ -345,6 +347,7 @@ async function runWithModel(
   onProgress: () => void,
 ): Promise<void> {
   let session: any = null;
+  const usageTotals = emptyUsageTotals();
   let outputBytes = 0;
   let outputLimitExceeded = false;
   let timeoutAborted = false;
@@ -406,6 +409,7 @@ async function runWithModel(
           task.usage.output += msg.usage.output || 0;
           const adds = msg.usage.cost?.total ?? 0;
           task.usage.cost += adds;
+          addMessageUsage(usageTotals, msg.usage);
         }
         task.progressPercent = Math.min(90, task.turns * 15 + 10);
         // Count tool calls for real progress tracking
@@ -551,12 +555,6 @@ async function runWithModel(
           const output = lastTexts.length > 0 ? lastTexts[lastTexts.length - 1].text : "";
           setResumeResult(task.id, { status: "done", output: output?.slice(0, 500) });
         }
-        if (m.usage) {
-          task.usage.input += m.usage.input || 0;
-          task.usage.output += m.usage.output || 0;
-          const adds = m.usage.cost?.total ?? 0;
-          task.usage.cost += adds || 0;
-        }
         break;
       }
     }
@@ -576,6 +574,14 @@ async function runWithModel(
 
     unsub();
     swarmState.activeSessions?.delete(task.id);
+    try {
+      reportSubagentUsage({
+        provider: model?.provider,
+        model: model?.id,
+        totals: usageTotals,
+        note: `${task.type}:${task.id}`,
+      });
+    } catch { /* usage reporting must never fail the subagent */ }
     onProgress();
   } catch (initErr: any) {
     log_swarm_warn('runWithModel init failed', initErr);
