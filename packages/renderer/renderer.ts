@@ -102,7 +102,7 @@ export class Renderer {
         out += lines[i] + "\x1b[K";
       }
       this.writer.write(out);
-      this.previousLines = lines;
+      this.previousLines = [...lines];
       this.hasRendered = true;
       return;
     }
@@ -111,7 +111,7 @@ export class Renderer {
     if (ops.length === 0) return; // settled frame — zero terminal writes
     const { ansi } = opsToAnsi(ops, this.previousLines.length);
     this.writer.write(ansi);
-    this.previousLines = lines;
+    this.previousLines = [...lines];
   }
 
   stop(): void {

@@ -2,6 +2,18 @@
 
 All notable changes to pi-muselinn-harness, in reverse chronological order.
 
+## 0.10.0
+
+**Pi 1.11 compatibility and host-API modernization:**
+
+- Raised the tested/devDependency line from `@earendil-works/pi-*` 0.83.0 to 1.11.0 and the peer floor to `>=1.4.0` (dialog stacking). CI typecheck now runs against the 1.11.x types.
+- Replaced `StringEnum()` from `@earendil-works/pi-ai` with a TypeBox `Type.Unsafe` JSON-schema enum. pi 1.5+ `StringEnum` returns a pi-schema `Schema`, which TypeBox `Static<>` no longer infers, so tool `execute()` params collapsed to `{}`.
+- Copied pi-tui `render()` output before mutating it. pi 1.6 returns `readonly string[]` and reuses cached arrays.
+- Reported swarm and background subagent usage through `pi.appendUsage()` (pi >= 1.8) so footer cost and `/session` stats include child sessions. Older hosts skip the call.
+- Marked ask/approval/pause/plan dialogs with `blocked` / `blockedKind` so OSC 7501 program status can show question vs permission waits (pi >= 1.5 / 1.6.1).
+- Registered `muselinn.plugin.json` `mcpServers` through `pi.registerMcpServer()` now that pi ships built-in MCP (0.99+). Hosts without that API still skip with a diagnostic.
+- Documented the new support matrix: tested on pi 1.11.0; recommended >= 1.8.0; minimum >= 1.4.0.
+
 ## 0.9.23
 
 **Question dialog concurrency and dependency compatibility:**

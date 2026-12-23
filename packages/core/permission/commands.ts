@@ -32,6 +32,7 @@ export function registerPermissionCommands(pi: any, permissionManager: Permissio
           const confirmed = await ctx.ui.confirm(
             "Mode Switch",
             `Switch to ${mode.toUpperCase()} mode?\n\n${mode === 'auto' ? 'All actions will be auto-approved. AskUserQuestion will be disabled.' : 'Actions will be approved after safety checks (sensitive files, .git still require approval).'}`,
+            { blockedKind: "permission" },
           );
           if (!confirmed) {
             ctx.ui.notify("Mode switch cancelled.", "info");

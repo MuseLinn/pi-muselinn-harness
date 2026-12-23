@@ -98,7 +98,7 @@ export class SwarmWidgetComponent extends Container {
     return "changed";
   }
 
-  override render(width: number): string[] {
+  override render(width: number): readonly string[] {
     if (width > 0 && width !== this.renderWidth) {
       this.renderWidth = width;
       if (this.lines.length > 0) {

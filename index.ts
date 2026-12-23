@@ -15,9 +15,10 @@
 // ============================================================
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { StringEnum } from "@earendil-works/pi-ai";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { stringEnum } from "./packages/core/schema/enum";
+import { bindUsageHost } from "./usage";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -177,6 +178,8 @@ async function runSwarmInBackground(
 const GOAL_ENTRY_TYPE = "muselinn_goal";
 
 export default function (pi: ExtensionAPI) {
+  try { bindUsageHost(pi); } catch { /* usage reporting is best-effort */ }
+
   // ── Hooks engine: wire all pi events (input/tool_result/agent_settled/
   //    turn_end/session_*) before anything else so hooks observe every event ──
   try { registerHooks(pi); } catch { /* hooks must never break extension load */ }
@@ -747,11 +750,11 @@ export default function (pi: ExtensionAPI) {
       const choice = await ctx.ui.select(
         `Which model? (default: ${scored[0].model.id})`,
         modelOptions,
-        { timeout: 30000 }
+        { timeout: 30000, blockedKind: "question" }
       );
 
       if (choice === "Other (type a model name)") {
-        const custom = await ctx.ui.input("Enter model name:", scored[0].model.id, { timeout: 30000 });
+        const custom = await ctx.ui.input("Enter model name:", scored[0].model.id, { timeout: 30000, blockedKind: "question" });
         if (custom?.trim()) {
           const exact = scored.find((s: any) => s.model.id === custom.trim());
           if (exact) return `${exact.model.provider}:${exact.model.id}`;
@@ -792,7 +795,7 @@ export default function (pi: ExtensionAPI) {
     ],
     parameters: Type.Object({
       description: Type.String({ description: "Swarm name for display" }),
-      subagent_type: StringEnum(["explore", "plan", "coder"] as const, {
+      subagent_type: stringEnum(["explore", "plan", "coder"] as const, {
         default: "coder",
       }),
       prompt_template: Type.Optional(Type.String({
@@ -809,7 +812,7 @@ export default function (pi: ExtensionAPI) {
         ),
       ),
       model_tier: Type.Optional(
-        StringEnum(["cheap", "balanced", "premium", "auto"] as const, {
+        stringEnum(["cheap", "balanced", "premium", "auto"] as const, {
           default: "auto",
         }),
       ),
@@ -1268,11 +1271,11 @@ export default function (pi: ExtensionAPI) {
     parameters: Type.Object({
       prompt: Type.String({ description: "Task prompt" }),
       description: Type.String({ description: "Short description" }),
-      subagent_type: StringEnum(["explore", "plan", "coder"] as const, {
+      subagent_type: stringEnum(["explore", "plan", "coder"] as const, {
         default: "coder",
       }),
       model_tier: Type.Optional(
-        StringEnum(["cheap", "balanced", "premium", "auto"] as const, {
+        stringEnum(["cheap", "balanced", "premium", "auto"] as const, {
           default: "auto",
         }),
       ),

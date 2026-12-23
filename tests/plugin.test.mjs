@@ -37,7 +37,18 @@ check("skills resolved absolute", m.skills.length === 1 && path.isAbsolute(m.ski
 check("sessionStart array", m.sessionStart.join("|") === "line1|line2");
 check("hook kept", m.hooks.length === 1 && m.hooks[0].timeout === 10);
 check("command resolved", m.commands.review.endsWith("review.md"));
-check("mcp diagnostic", loaded.diagnostics.some((d) => d.includes("mcpServers")));
+check("mcp recorded", loaded.diagnostics.some((d) => d.includes("mcpServers")));
+const { mapPluginMcpServers } = await import("../packages/core/plugin/mcp.ts");
+{
+  const mapped = mapPluginMcpServers({
+    local: { command: "npx", args: ["-y", "demo"], env: { A: "1" } },
+    remote: { url: "https://example.test/mcp", headers: { Authorization: "Bearer x" } },
+    bad: { foo: 1 },
+  });
+  check("maps stdio mcp", mapped.servers.some((s) => s.name === "local" && s.config.command === "npx"));
+  check("maps http mcp", mapped.servers.some((s) => s.name === "remote" && s.config.url === "https://example.test/mcp"));
+  check("bad mcp diagnostic", mapped.diagnostics.some((d) => d.includes("bad")));
+}
 check("interface diagnostic", loaded.diagnostics.some((d) => d.includes("interface")));
 
 // 2. Missing paths become diagnostics

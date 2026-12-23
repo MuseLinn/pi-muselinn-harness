@@ -59,7 +59,7 @@ You should see the editor switch styles and a `swarm` status label; when the mod
 
 ## Installation details
 
-Compatible with pi 0.81.x–0.83.x on macOS, Ubuntu, and Windows · Node 24/26 · CI matrix: macOS + Ubuntu + Windows.
+Tested with pi 1.11.0 on macOS, Ubuntu, and Windows · Node 24/26 · CI matrix: macOS + Ubuntu + Windows. Recommended host: pi >= 1.8.0 (subagent usage in the footer). Minimum: pi >= 1.4.0.
 
 Alternatively, install from Git:
 
@@ -205,7 +205,7 @@ Everything works out of the box — **no companion extensions required**. Tools 
 - **Full web access via [pi-web-access](https://pi.dev/packages/pi-web-access)** — recommended companion for `web_search` / `fetch_content` (multi-provider search, GitHub repo cloning, PDF / YouTube / local-video understanding). Its `web_search` and `fetch_content` tools sit in the permission system's read-only allowlist — auto-approved in every mode, including plan mode, so no approval prompts interrupt the flow. Install: `pi install npm:pi-web-access`
 
 ### Plugins (declarative bundles)
-- **`muselinn.plugin.json`** — six declarative capabilities: `skills` (skill dirs merged into discovery), `sessionStart` (context injected on the session's first turn), `hooks` (merged into the `[[hooks]]` engine), `commands` (.md files become slash commands), plus `mcpServers` / `interface` recorded with skipped-diagnostics
+- **`muselinn.plugin.json`** — six declarative capabilities: `skills` (skill dirs merged into discovery), `sessionStart` (context injected on the session's first turn), `hooks` (merged into the `[[hooks]]` engine), `commands` (.md files become slash commands), `mcpServers` registered with pi's built-in MCP host (`pi.registerMcpServer`), and `interface` recorded with skipped-diagnostics
 - **Discovery** — project `.pi/plugins/*/` then user `~/.pi/agent/plugins/*/`, first-wins name dedupe; `/plugins` lists capabilities and diagnostics
 
 ### Output truncation
@@ -316,7 +316,7 @@ pi-muselinn-harness/
 
 ## Tests
 
-Pure node-level unit tests, no model quota needed (29 suites, 830+ assertions):
+Pure node-level unit tests, no model quota needed (30 suites, 830+ assertions):
 
 ```bash
 npm test                                        # all suites (node tests/run-all.mjs)
@@ -352,7 +352,8 @@ node tests/truncation.test.mjs                    # tool-result spill + window-a
 node tests/approval-rpc.test.mjs                  # RPC approval fallback (select/confirm) — 21
 node tests/resume-guard.test.mjs                  # swarm resume validation — 6
 node tests/webfetch.test.mjs                      # web extraction — 12
-node tests/plugin.test.mjs                        # plugin manifest/discovery — 17
+node tests/plugin.test.mjs                        # plugin manifest/discovery/mcp map
+node tests/usage.test.mjs                         # subagent usage records + string enum
 node tests/renderer.test.mjs                      # incremental renderer buffer/tree — 16
 node tests/stream-rules.test.mjs                  # stream entry rules — 14
 ```
@@ -371,7 +372,7 @@ node 24/26 — on every push and PR.
 
 ## Dependencies
 
-- Pi >= 0.80.0
+- Pi >= 1.4.0 (tested on 1.11.0; recommended >= 1.8.0)
 - `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `@earendil-works/pi-tui` (peers)
 - `typebox`
 

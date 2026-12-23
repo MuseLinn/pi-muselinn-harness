@@ -40,7 +40,7 @@ export class PauseScreenComponent implements Component {
     }, 1000);
   }
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     const now = Date.now();
     // Full height: paint every terminal row so the backdrop covers
     // the whole screen (pi's overlay API has no alt-screen/backdrop
@@ -107,6 +107,7 @@ export async function runPauseScreen(ctx: any): Promise<boolean> {
       {
         overlay: true,
         overlayOptions: { width: "100%", anchor: "top-left", margin: 0 },
+        blocked: { kind: "question", message: "Paused" },
       },
     );
   } finally {

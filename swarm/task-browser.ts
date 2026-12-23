@@ -335,7 +335,7 @@ export class TasksBrowserComponent extends Container {
 
   // ── Main render ────────────────────────────────────────────────
 
-  override render(width: number): string[] {
+  override render(width: number): readonly string[] {
     // Viewer mode — full-screen output
     if (this.viewerOpen) return this.renderViewer(width);
 

@@ -59,7 +59,7 @@
 
 ## 安装细节
 
-已验证兼容 pi 0.81.x–0.83.x（macOS / Ubuntu / Windows）· Node 24/26 · CI 矩阵覆盖 macOS + Ubuntu + Windows。
+已在 pi 1.11.0 上验证（macOS / Ubuntu / Windows）· Node 24/26 · CI 矩阵覆盖 macOS + Ubuntu + Windows。推荐宿主 pi >= 1.8.0（子代理用量计入页脚）；最低 pi >= 1.4.0。
 
 也可以从 Git 安装：
 
@@ -186,7 +186,7 @@ pi install git:github.com/MuseLinn/pi-muselinn-harness
 - **完整联网能力：[pi-web-access](https://pi.dev/packages/pi-web-access)** — 推荐搭配的 `web_search` / `fetch_content` 扩展（多提供商搜索、GitHub 仓库克隆、PDF / YouTube / 本地视频理解）。其 `web_search` 与 `fetch_content` 已在权限系统的只读豁免名单中——所有模式（含 plan 模式）自动放行，不会打断审批弹窗。安装：`pi install npm:pi-web-access`
 
 ### Plugin 模块（声明式资源包）
-- **`muselinn.plugin.json`** — 六件套声明式能力：`skills`（skill 目录并入发现）、`sessionStart`（会话首轮注入上下文）、`hooks`（并入 `[[hooks]]` 引擎）、`commands`（.md 文件变 slash 命令），以及 `mcpServers` / `interface`（记录并给出 skipped 诊断）
+- **`muselinn.plugin.json`** — 六件套声明式能力：`skills`（skill 目录并入发现）、`sessionStart`（会话首轮注入上下文）、`hooks`（并入 `[[hooks]]` 引擎）、`commands`（.md 文件变 slash 命令），`mcpServers` 注册到 pi 内置 MCP（`pi.registerMcpServer`），以及 `interface`（记录并给出 skipped 诊断）
 - **发现机制** — 项目 `.pi/plugins/*/` 优先于用户 `~/.pi/agent/plugins/*/`，同名先到先得；`/plugins` 查看能力与诊断
 
 ### 输出截断
@@ -297,7 +297,7 @@ pi-muselinn-harness/
 
 ## 测试
 
-无需模型额度的 node 级单元测试（29 个套件，830+ 项断言）：
+无需模型额度的 node 级单元测试（30 个套件，830+ 项断言）：
 
 ```bash
 npm test                                        # 全部套件（node tests/run-all.mjs）
@@ -333,7 +333,8 @@ node tests/truncation.test.mjs                    # 结果落盘截断 + 窗口�
 node tests/approval-rpc.test.mjs                  # RPC 审批兜底（select/confirm）21 项
 node tests/resume-guard.test.mjs                  # swarm resume 守卫 6 项
 node tests/webfetch.test.mjs                      # web 内容提取 12 项
-node tests/plugin.test.mjs                        # 插件 manifest/发现 17 项
+node tests/plugin.test.mjs                        # 插件 manifest/发现/MCP 映射
+node tests/usage.test.mjs                         # 子代理用量记录 + string enum
 node tests/renderer.test.mjs                      # 增量渲染器 buffer/tree 16 项
 node tests/stream-rules.test.mjs                  # 流式 entry 规则 14 项
 ```
@@ -350,7 +351,7 @@ node tests/stream-rules.test.mjs                  # 流式 entry 规则 14 项
 
 ## 依赖
 
-- Pi >= 0.80.0
+- Pi >= 1.4.0（已在 1.11.0 上验证；推荐 >= 1.8.0）
 - `@earendil-works/pi-coding-agent`、`@earendil-works/pi-ai`、`@earendil-works/pi-tui`（peers）
 - `typebox`
 

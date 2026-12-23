@@ -80,6 +80,7 @@ const call = (ui, tool = "edit", title = "Title", message = "msg") =>
     lastSelectOpts.options[0] === "Allow once" && lastSelectOpts.options[2] === "Deny",
     JSON.stringify(lastSelectOpts.options));
   check("unit: abort signal passed to select", lastSelectOpts.opts?.signal === signal, JSON.stringify(lastSelectOpts.opts));
+  check("unit: permission blockedKind passed to select", lastSelectOpts.opts?.blockedKind === "permission", JSON.stringify(lastSelectOpts.opts));
 }
 
 {

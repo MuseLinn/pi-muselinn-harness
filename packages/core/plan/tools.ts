@@ -172,7 +172,7 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
           const choice = await ctx.ui.select(
             `Plan Review:\n\n${planPreview}\n\nChoose an approach:`,
             allOptions,
-            { timeout: 600000 } // a human needs more than 60s to review a plan
+            { timeout: 600000, blockedKind: "permission" } // a human needs more than 60s to review a plan
           );
 
           // Cancelled / timed out: preserve the plan, keep plan mode active.
@@ -230,7 +230,7 @@ export function registerPlanTools(pi: any, planManager: PlanManager): void {
         const choice = await ctx.ui.select(
           `Plan Review:\n\n${planPreview}`,
           options,
-          { timeout: 600000 } // a human needs more than 60s to review a plan
+          { timeout: 600000, blockedKind: "permission" } // a human needs more than 60s to review a plan
         );
 
         // Cancelled / timed out: preserve the plan, keep plan mode active.

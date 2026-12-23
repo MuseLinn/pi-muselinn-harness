@@ -1,6 +1,6 @@
 {
   "name": "pi-muselinn-harness",
-  "version": "0.9.23",
+  "version": "0.10.0",
   "description": "Kimi Code-style agent orchestration harness for Pi coding agent — Swarm (concurrent subagents + braille TUI), Goal (lifecycle + budget + queue), Plan (plan mode + tool restrictions), Permission (18-level policy chain: auto/yolo/manual), Task (background + cron), Hooks (config.toml [[hooks]] engine: 16 events, blockable PreToolUse/Stop/UserPromptSubmit), Skills (pi-native seven-scope scanner), TUI (Kimi-style boxed editor chrome: plain/boxed/compact + /tui + render timing probe)",
   "type": "module",
   "main": "index.ts",
@@ -19,6 +19,7 @@
   "files": [
     "index.ts",
     "state.ts",
+    "usage.ts",
     "notify-augment.d.ts",
     "packages/",
     "ask/",
@@ -34,9 +35,9 @@
     "LICENSE"
   ],
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=0.80.0",
-    "@earendil-works/pi-coding-agent": ">=0.80.0",
-    "@earendil-works/pi-tui": ">=0.80.0",
+    "@earendil-works/pi-ai": ">=1.4.0",
+    "@earendil-works/pi-coding-agent": ">=1.4.0",
+    "@earendil-works/pi-tui": ">=1.4.0",
     "typebox": "*"
   },
   "repository": {
@@ -65,12 +66,12 @@
     "tui",
     "lifecycle"
   ],
-  "dependencies": {},
   "devDependencies": {
-    "@earendil-works/pi-ai": "^0.83.0",
-    "@earendil-works/pi-coding-agent": "^0.83.0",
-    "@earendil-works/pi-tui": "^0.83.0",
+    "@earendil-works/pi-ai": "^1.11.0",
+    "@earendil-works/pi-coding-agent": "^1.11.0",
+    "@earendil-works/pi-tui": "^1.11.0",
     "jiti": "^2.7.0",
+    "typebox": "^1.3.27",
     "typescript": "^5.5.0"
   }
 }

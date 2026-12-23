@@ -207,7 +207,7 @@ export class QuestionDialogComponent extends Container {
    * Track the viewport width: layout mode (decideLayout) and the
    * width-keyed preview cache both derive from it, so a resize rebuilds.
    */
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     if (width > 0 && width !== this.lastWidth) {
       this.lastWidth = width;
       this.rebuild();
